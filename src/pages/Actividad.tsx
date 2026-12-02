@@ -371,7 +371,10 @@ function PasoMacro({ vista, onRevisado, onListo, onError }: PropsPaso) {
 
   const v = estado?.veredicto
   const bueno = v === 'coincide'
-  const titulo = v === 'coincide' ? '¡Muy bien!' : v === 'por_mejorar' ? 'Vamos a mirarlo otra vez' : '¡Casi lo tienes!'
+  const titulo = estado?.sin_revisar ? 'Tu idea quedó pendiente de revisión'
+    : v === 'coincide' ? '¡Muy bien!' : v === 'por_mejorar' ? 'Vamos a mirarlo otra vez' : '¡Casi lo tienes!'
+  // La revisión tarda: el estudiante ve la idea principal y sigue (la revisión llega a su resultado)
+  const seguir = !!estado?.analizando && !!estado.puede_seguir
   const puede = !estado && !enviando && texto.trim().length >= 3
 
   return (
@@ -384,7 +387,15 @@ function PasoMacro({ vista, onRevisado, onListo, onError }: PropsPaso) {
           <label htmlFor="idea" style={{ fontWeight: 800, fontSize: 14, color: 'var(--gris)' }}>Tu respuesta</label>
           <textarea ref={campo} id="idea" className="campo" rows={5} maxLength={2000} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="La noticia trata de…" style={{ fontSize: 17 }} />
         </>}
-        {(estado?.analizando || enviando) && <Espera />}
+        {(estado?.analizando || enviando) && !seguir && <Espera />}
+        {seguir && <>
+          <span style={{ fontWeight: 800, fontSize: 14, color: 'var(--gris)' }}>Tu respuesta</span>
+          <p style={caja(false)}>{texto.trim() || '—'}</p>
+          {estado?.idea_principal && <>
+            <span style={{ fontWeight: 800, fontSize: 14, color: 'var(--gris)' }}>La idea principal</span>
+            <p style={caja(true)}>{estado.idea_principal}</p>
+          </>}
+        </>}
         {revisado && <>
           <span style={{ fontWeight: 800, fontSize: 14, color: 'var(--gris)' }}>Tu respuesta</span>
           <p style={caja(false)}>{texto.trim() || '—'}</p>
@@ -395,7 +406,9 @@ function PasoMacro({ vista, onRevisado, onListo, onError }: PropsPaso) {
         </>}
         {estado?.mensaje && <div className="aviso aviso-info">{estado.mensaje}</div>}
       </>}
-      abajo={<button type="button" className="btn" disabled={!puede} onClick={enviar} style={botonPrincipal}>{enviando || estado?.analizando ? 'REVISANDO…' : 'COMPROBAR'}</button>}
+      abajo={seguir
+        ? <button type="button" className="btn" onClick={onListo} style={botonPrincipal}>SEGUIR SIN LA REVISIÓN</button>
+        : <button type="button" className="btn" disabled={!puede} onClick={enviar} style={botonPrincipal}>{enviando || estado?.analizando ? 'REVISANDO…' : 'COMPROBAR'}</button>}
       hoja={revisado && (
         <Hoja bueno={bueno} titulo={titulo} boton="CONTINUAR" onBoton={onListo}>
           {estado?.explicacion}
@@ -619,7 +632,7 @@ function PasoResultado({ vista, onSalir, boton }: { vista: ActividadVista; onSal
   const superBuenas = r.super.preguntas.filter((p) => p.es_correcta).length
   const tarjetas = [
     { h: 'PUNTOS', v: `+${r.puntos_ganados}`, c: '#FFC800', hc: '#5C4100' },
-    { h: 'IDEA PRINCIPAL', v: (r.macro.veredicto && VEREDICTO[r.macro.veredicto]) || (r.macro.logrado ? 'Lograda' : 'Por mejorar'), c: '#1A36A8', hc: '#FFFFFF' },
+    { h: 'IDEA PRINCIPAL', v: r.macro.sin_revisar ? 'Pendiente' : (r.macro.veredicto && VEREDICTO[r.macro.veredicto]) || (r.macro.logrado ? 'Lograda' : 'Por mejorar'), c: '#1A36A8', hc: '#FFFFFF' },
     { h: 'ORGANIZACIÓN', v: `${superBuenas}/${r.super.preguntas.length}`, c: '#2F5BEA', hc: '#FFFFFF' },
     { h: 'LENGUAJE', v: `${r.micro.aciertos.length}/${r.micro.aciertos.length + r.micro.omisiones.length}`, c: '#9CC3FF', hc: '#10193D' },
   ]

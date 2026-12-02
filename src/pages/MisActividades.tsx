@@ -36,7 +36,9 @@ function Tarjeta({ a, n, onAbrir, abriendo }: { a: MiActividad; n: number; onAbr
       <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--gris)' }}>{tipoTexto(a.tipo)}{a.fuente ? ` · ${a.fuente}` : ''}</span>
       {a.resultado && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontWeight: 800, fontSize: 14 }}>
-          <span className="chip">Idea principal {Math.round(pct(a.resultado.macro) ?? 0)} %</span>
+          <span className="chip" title={a.resultado.macro == null ? 'La IA aún no revisa tu idea: el resultado llega después' : undefined}>
+            Idea principal {a.resultado.macro == null ? 'pendiente' : `${Math.round(pct(a.resultado.macro) ?? 0)} %`}
+          </span>
           <span className="chip">Organización {Math.round(pct(a.resultado.super) ?? 0)} %</span>
           <span className="chip">Lenguaje {Math.round(pct(a.resultado.micro) ?? 0)} %</span>
           <span className="chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Estrella />+{a.resultado.puntos}</span>

@@ -13,7 +13,7 @@ export interface MiPerfil {
 export interface MiActividad {
   texto_id: number; titulo: string; fuente: string | null; tipo: string; activado_en: string
   estado: 'pendiente' | 'en_curso' | 'terminada'; actividad_id: number | null; bloqueada: boolean
-  resultado: { macro: number; super: number; micro: number; puntos: number } | null
+  resultado: { macro: number | null; super: number; micro: number; puntos: number } | null   // macro vacío = idea sin revisar
 }
 export interface TokenSalida { access_token: string; token_type: string; usuario: UsuarioSesion }
 
@@ -63,6 +63,8 @@ export interface ActividadVista {
 export interface EstadoMacro {
   estado_ia: string; analizando: boolean; mensaje: string | null; veredicto: string | null; faltantes: string | null
   explicacion: string | null; cita: string | null; idea_principal: string | null
+  puede_seguir?: boolean   // la revisión tarda más de 30 s: puede pasar al paso 2 sin ella
+  sin_revisar?: boolean    // la IA no pudo revisarla: sin veredicto (se reintenta más tarde)
 }
 export interface ResultadoPregunta { pregunta_id: number; es_correcta: boolean; correcta: number; opcion_correcta: string }
 export interface EstadoSuper { paso: string; resultados: ResultadoPregunta[]; faltan: number; consejo: string | null }
@@ -70,7 +72,7 @@ export type TipoPalabra = 'adjetivo' | 'verbo' | 'expresion'
 export interface PalabraResultado { palabra: string; tipo?: string | null; explicacion?: string | null; tu_tipo?: string | null; tipo_correcto?: boolean | null }
 export interface ResultadoActividad {
   actividad_id: number; titulo: string; puntos_ganados: number
-  macro: { resultado: number; logrado: boolean; tu_respuesta: string; veredicto: string | null; faltantes: string | null; explicacion: string | null; cita: string | null; idea_principal: string | null }
+  macro: { resultado: number | null; logrado: boolean; sin_revisar?: boolean; tu_respuesta: string; veredicto: string | null; faltantes: string | null; explicacion: string | null; cita: string | null; idea_principal: string | null }
   super: { resultado: number; logrado: boolean; preguntas: { orden: number; pregunta: string; tu_opcion: string; opcion_correcta: string; es_correcta: boolean }[]; explicacion: string | null }
   micro: { resultado: number; logrado: boolean; aciertos: PalabraResultado[]; omisiones: PalabraResultado[]; neutras_marcadas: PalabraResultado[]; explicacion: string | null; tipos_evaluados: number; tipos_correctos: number }
   recomendaciones: string[]; logros_nuevos: { nombre: string; descripcion: string }[]; instruccion: string

@@ -67,7 +67,7 @@ function HistorialRespuestas({ id }: { id: string }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5, fontWeight: 800, color: 'var(--gris)' }}>
                 {n && <span style={{ padding: '3px 8px', borderRadius: 999, background: n.color, color: n.tinta, fontWeight: 900 }}>{n.nombre}</span>}
                 <span>{r.titulo}</span><span aria-hidden="true">·</span><span>{fecha(r.fecha)}</span>
-                {r.resultado && <span style={{ marginLeft: 'auto', padding: '3px 10px', borderRadius: 999, fontWeight: 900, background: bien ? 'var(--ok-fondo)' : mal ? 'var(--mejorar-fondo)' : 'var(--hielo)', color: bien ? 'var(--ok-texto)' : mal ? 'var(--mejorar-texto)' : 'var(--cobalto-borde)' }}>{r.resultado.replace(/_/g, ' ')}</span>}
+                {r.resultado && <span style={{ marginLeft: 'auto', padding: '3px 10px', borderRadius: 999, fontWeight: 900, background: bien ? 'var(--ok-fondo)' : mal ? 'var(--mejorar-fondo)' : 'var(--hielo)', color: bien ? 'var(--ok-texto)' : mal ? 'var(--mejorar-texto)' : 'var(--cobalto-borde)' }}>{ESTADO_IA[r.resultado] ?? r.resultado.replace(/_/g, ' ')}</span>}
               </div>
               <strong style={{ fontWeight: 900, fontSize: 15 }}>{r.pregunta}</strong>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 14 }}>
@@ -81,6 +81,9 @@ function HistorialRespuestas({ id }: { id: string }) {
     </section>
   )
 }
+
+// Idea principal que la IA aún no revisa (o cuya revisión falló y se reintentará)
+const ESTADO_IA: Record<string, string> = { pendiente: 'en revisión', procesando: 'en revisión', fallida: 'sin revisar' }
 
 export default function Progreso() {
   const { id = '' } = useParams()
