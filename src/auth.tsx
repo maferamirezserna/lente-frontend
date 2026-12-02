@@ -48,8 +48,10 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={{ usuario, cargando, entrar, salir, supervisado, supervisar, dejarDeSupervisar }}>{children}</Ctx.Provider>
 }
 
-// Pantalla de inicio según el rol: el administrador va a su panel; el profe, a sus cursos.
-export const inicioDe = (u: UsuarioSesion) => (u.rol === 'administrador' ? '/admin' : '/cursos')
+// Pantalla de inicio según el rol: el administrador va a su panel; el profe, a sus cursos;
+// el estudiante con su cuenta, a sus actividades.
+export const inicioDe = (u: UsuarioSesion) =>
+  u.rol === 'administrador' ? '/admin' : u.rol === 'estudiante' ? '/mis-actividades' : '/cursos'
 
 export function useSesion() {
   const s = useContext(Ctx)

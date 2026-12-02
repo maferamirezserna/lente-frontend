@@ -78,6 +78,7 @@ export function BarraSuperior() {
   const { usuario, salir, supervisado, dejarDeSupervisar } = useSesion()
   const nav = useNavigate()
   const esAdmin = usuario?.rol === 'administrador'
+  const esEstudiante = usuario?.rol === 'estudiante'
   const tab = ({ isActive }: { isActive: boolean }) => ({
     padding: '10px 16px', borderRadius: 12, textDecoration: 'none', fontWeight: isActive ? 900 : 800, fontSize: 15,
     color: isActive ? 'var(--cobalto-borde)' : 'var(--gris)', background: isActive ? 'var(--hielo)' : 'transparent',
@@ -85,9 +86,11 @@ export function BarraSuperior() {
   })
   return (
     <header className="barra-sup" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', padding: '14px clamp(16px, 4vw, 40px)', borderBottom: '2px solid var(--borde)', background: '#fff' }}>
-      <Marca a={usuario?.rol === 'administrador' ? '/admin' : '/cursos'} />
+      <Marca a={esAdmin ? '/admin' : esEstudiante ? '/mis-actividades' : '/cursos'} />
       <nav aria-label="Secciones" className="barra-sup-nav" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {esAdmin ? (
+        {esEstudiante ? (
+          <NavLink to="/mis-actividades" style={tab}>Mis actividades</NavLink>
+        ) : esAdmin ? (
           <>
             <NavLink to="/admin" style={tab}>Administración</NavLink>
             {supervisado && <NavLink to="/cursos" style={tab}>Cursos</NavLink>}
@@ -104,7 +107,7 @@ export function BarraSuperior() {
         {DEMO && <span className="chip solo-ancho" style={{ background: '#FFF4E5', color: '#8A4B00' }}>Modo demo</span>}
         {usuario && <div aria-hidden="true" style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--celeste-suave)', color: 'var(--cobalto-borde)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 15 }}>{iniciales(usuario.nombre.replace(/^Prof\.?\s*/i, ''))}</div>}
         <span className="solo-ancho" style={{ fontWeight: 800, fontSize: 15 }}>{usuario?.nombre}</span>
-        <button type="button" className="btn btn-sec btn-peq" onClick={salir}>Salir</button>
+        <button type="button" className="btn btn-sec btn-peq" onClick={salir}>{esEstudiante ? 'Cerrar sesión' : 'Salir'}</button>
       </div>
       {esAdmin && supervisado && (
         <div role="status" style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', borderRadius: 14, background: '#FFF4E5', color: '#8A4B00', fontWeight: 800, fontSize: 14 }}>

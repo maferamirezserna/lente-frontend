@@ -1,9 +1,20 @@
 // Tipos tomados de los esquemas del backend (mvega09/lente, app/schemas).
 // Si la API cambia, actualizar aquí revisando /openapi.json.
 
-export type Rol = 'administrador' | 'profesor'
+export type Rol = 'administrador' | 'profesor' | 'estudiante'
 
-export interface UsuarioSesion { id: number; rol: Rol | string; nombre: string; debe_cambiar_clave: boolean }
+export interface UsuarioSesion { id: number; rol: Rol | string; nombre: string; debe_cambiar_clave: boolean; estudiante_id?: number | null }
+
+// El estudiante con su propia cuenta (GET /estudiantes/yo y /estudiantes/yo/actividades)
+export interface MiPerfil {
+  id: number; nombre: string; curso: string; grado: number | null; grado_texto: string; nivel_escolar: string
+  puntos: number; nivel: number; racha: number; mejor_racha: number
+}
+export interface MiActividad {
+  texto_id: number; titulo: string; fuente: string | null; tipo: string; activado_en: string
+  estado: 'pendiente' | 'en_curso' | 'terminada'; actividad_id: number | null; bloqueada: boolean
+  resultado: { macro: number; super: number; micro: number; puntos: number } | null
+}
 export interface TokenSalida { access_token: string; token_type: string; usuario: UsuarioSesion }
 
 export interface Curso { id: number; nombre: string; institucion: string | null; anio: number; activo: boolean; estudiantes: number }
