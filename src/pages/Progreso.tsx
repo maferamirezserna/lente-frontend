@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Estudiante, Historial, Progreso as ProgresoT } from '../api/types'
+import ExportarResultados from '../components/ExportarResultados'
 import { AZULES, Avatar, Barra, Cargando, ErrorCaja, Pagina, Volver, pct, useDatos } from '../components/ui'
 
 // Progreso individual de un estudiante: GET /estudiantes/{id}/progreso y GET /estudiantes/{id}/historial.
@@ -92,6 +93,7 @@ export default function Progreso() {
   const d = p.datos
   const cursoId = e.datos?.curso_id
   const animo = d?.animo ? ANIMO[d.animo] : null
+  const [informe, setInforme] = useState(false)
 
   return (
     <Pagina>
@@ -115,7 +117,12 @@ export default function Progreso() {
               <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--gris)' }}>{d.curso} · {d.grado_texto} · {d.nivel_escolar}</span>
             </div>
             {animo && <span title={d.aviso_animo} style={{ padding: '7px 14px', borderRadius: 999, background: animo.fondo, color: animo.texto, fontWeight: 900, fontSize: 14 }}>Ánimo: {animo.nombre}</span>}
+            <button type="button" className="btn btn-sec btn-peq" onClick={() => setInforme(true)} style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+              DESCARGAR INFORME
+            </button>
           </div>
+          <ExportarResultados tipo="estudiante" id={id} nombre={d.nombre} abierto={informe} onCerrar={() => setInforme(false)} />
 
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
             <Dato fondo="#FFE600" trazo="#111111" d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" valor={d.puntos.toLocaleString('es-CO')} etiqueta="Puntos" detalle={`Nivel ${d.nivel}${d.nivel_nombre ? ` · ${d.nivel_nombre}` : ''}`} />

@@ -69,14 +69,18 @@ function agregarDemo(curso_id: number, nombre: string, grado: number | null) {
 const COLUMNAS_EXPORTAR = ['estudiante', 'grado', 'nivel_escolar', 'texto', 'intento', 'estado', 'paso_donde_quedo', 'iniciada', 'terminada',
   'duracion_min', 'macro_veredicto', 'macro_resultado', 'macro_revision_ia', 'macro_segundos_ia', 'super_aciertos', 'super_preguntas',
   'super_resultado', 'micro_acertadas', 'micro_esperadas', 'micro_neutras', 'micro_tipos_correctos', 'micro_resultado', 'puntos']
-function exportarDemo(curso_id: number, b: Record<string, string>) {
+// soloEstudiante: informe de uno (pantalla de Progreso); su código es el mismo que en el curso
+function exportarDemo(curso_id: number, b: Record<string, string>, soloEstudiante?: number) {
   if (b.formato !== 'csv') throw Object.assign(new Error('En el modo demo solo se descarga el CSV (el Excel con el logo lo genera el servidor real).'), { status: 404 })
   const fecha = (d: number, h: number) => { const x = new Date(Date.now() - d * 86400000); return `${x.toISOString().slice(0, 10)} ${String(h).padStart(2, '0')}:00` }
   const dec = (v: number | null) => (v == null ? '' : String(Math.round(v) / 100).replace('.', ','))
   const del = estudiantes.filter((e) => e.curso_id === curso_id)
   const filas: string[][] = []
+  let quienArchivo = ''
   del.forEach((e, i) => {
+    if (soloEstudiante != null && e.id !== soloEstudiante) return
     const quien = b.identificar === 'codigo' ? `E${String(i + 1).padStart(2, '0')}` : e.nombre
+    quienArchivo = quien
     const media = e.nivel_escolar !== 'primaria'
     if (e.porcentaje_macro != null) {
       const sinRevisar = i === 2
@@ -89,8 +93,11 @@ function exportarDemo(curso_id: number, b: Record<string, string>) {
     }
   })
   const csv = '\uFEFF' + [COLUMNAS_EXPORTAR, ...filas].map((f) => f.join(';')).join('\r\n') + '\r\n'
-  const curso = (cursos.find((c) => c.id === curso_id)?.nombre || 'curso').normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '')
-  return { blob: new Blob([csv], { type: 'text/csv' }), nombre: `LENTE_resultados_${curso}_${new Date().toISOString().slice(0, 10)}.csv` }
+  const limpio = (s: string) => s.normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '')
+  const hoy = new Date().toISOString().slice(0, 10)
+  if (soloEstudiante != null) return { blob: new Blob([csv], { type: 'text/csv' }), nombre: `LENTE_informe_${limpio(quienArchivo)}_${hoy}.csv` }
+  const curso = limpio(cursos.find((c) => c.id === curso_id)?.nombre || 'curso')
+  return { blob: new Blob([csv], { type: 'text/csv' }), nombre: `LENTE_resultados_${curso}_${hoy}.csv` }
 }
 
 const PLANTILLA_CSV = '\uFEFFnombre_completo;grado\r\nAna Sofía Ejemplo Ruiz;5\r\nJuan Pablo Ejemplo Gómez;7\r\nValentina Ejemplo Castro;\r\n'
@@ -331,6 +338,11 @@ const rutas: Ruta[] = [
     return { blob: new Blob([PLANTILLA_CSV], { type: 'text/csv' }), nombre: 'LENTE_plantilla_estudiantes.csv' }
   }],
   ['GET', /^\/cursos\/(\d+)\/resultados\/exportar$/, (m, b) => exportarDemo(+m[1], b ?? {})],
+  ['GET', /^\/estudiantes\/(\d+)\/resultados\/exportar$/, (m, b) => {
+    const e = estudiantes.find((x) => x.id === +m[1])
+    if (!e) throw Object.assign(new Error('El estudiante no existe.'), { status: 404 })
+    return exportarDemo(e.curso_id, b ?? {}, e.id)
+  }],
   ['POST', /^\/cursos\/(\d+)\/estudiantes\/carga$/, (m, b) => cargaDemo(+m[1], b.archivo, !!b.confirmar)],
   ['POST', /^\/cursos\/(\d+)\/estudiantes\/cuentas$/, (m) => estudiantes.filter((e) => e.curso_id === +m[1] && e.estado !== 'Inactivo' && !e.usuario).map((e) => cuentaDemo(e, true))],
   ['POST', /^\/estudiantes\/(\d+)\/cuenta$/, (m) => cuentaDemo(estudiantes.find((e) => e.id === +m[1])!, true)],

@@ -86,7 +86,7 @@ export default function Panel() {
           </button>
         )}
       </div>
-      {d && <ExportarResultados cursoId={id} curso={d.curso} abierto={exportar} onCerrar={() => setExportar(false)} />}
+      {d && <ExportarResultados tipo="curso" id={id} nombre={d.curso} abierto={exportar} onCerrar={() => setExportar(false)} />}
       <PestanasCurso id={id} actual="panel" />
 
       {p.cargando && <Cargando texto="Cargando el panel" />}
