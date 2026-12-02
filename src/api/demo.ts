@@ -65,6 +65,34 @@ function agregarDemo(curso_id: number, nombre: string, grado: number | null) {
   c.estudiantes += 1
   return e
 }
+// Exportar resultados (Fase 5): mismas columnas que el backend. El Excel solo lo genera el servidor real.
+const COLUMNAS_EXPORTAR = ['estudiante', 'grado', 'nivel_escolar', 'texto', 'intento', 'estado', 'paso_donde_quedo', 'iniciada', 'terminada',
+  'duracion_min', 'macro_veredicto', 'macro_resultado', 'macro_revision_ia', 'macro_segundos_ia', 'super_aciertos', 'super_preguntas',
+  'super_resultado', 'micro_acertadas', 'micro_esperadas', 'micro_neutras', 'micro_tipos_correctos', 'micro_resultado', 'puntos']
+function exportarDemo(curso_id: number, b: Record<string, string>) {
+  if (b.formato !== 'csv') throw Object.assign(new Error('En el modo demo solo se descarga el CSV (el Excel con el logo lo genera el servidor real).'), { status: 404 })
+  const fecha = (d: number, h: number) => { const x = new Date(Date.now() - d * 86400000); return `${x.toISOString().slice(0, 10)} ${String(h).padStart(2, '0')}:00` }
+  const dec = (v: number | null) => (v == null ? '' : String(Math.round(v) / 100).replace('.', ','))
+  const del = estudiantes.filter((e) => e.curso_id === curso_id)
+  const filas: string[][] = []
+  del.forEach((e, i) => {
+    const quien = b.identificar === 'codigo' ? `E${String(i + 1).padStart(2, '0')}` : e.nombre
+    const media = e.nivel_escolar !== 'primaria'
+    if (e.porcentaje_macro != null) {
+      const sinRevisar = i === 2
+      filas.push([quien, String(e.grado), e.nivel_escolar, 'Miles de jóvenes «invaden» el parque', '1', 'terminada', '', fecha(5, 8), fecha(5, 8),
+        '18,5', sinRevisar ? '' : e.porcentaje_macro >= 75 ? 'coincide' : 'coincide en parte', sinRevisar ? '' : e.porcentaje_macro >= 75 ? '1' : '0,5',
+        sinRevisar ? 'sin revisar' : 'revisada', sinRevisar ? '' : '12,4', '3', '4', dec(e.porcentaje_super), '3', '5', '1', media ? '2' : '', dec(e.porcentaje_micro), String(Math.round(e.puntos / 6))])
+    } else if (b.incluir_incompletas === 'true') {
+      filas.push([quien, String(e.grado), e.nivel_escolar, 'Miles de jóvenes «invaden» el parque', '1', 'en curso', '2. Organización', fecha(1, 9), '',
+        '', 'coincide en parte', '0,5', 'revisada', '11,8', '', '', '', '', '', '', '', '', '0'])
+    }
+  })
+  const csv = '\uFEFF' + [COLUMNAS_EXPORTAR, ...filas].map((f) => f.join(';')).join('\r\n') + '\r\n'
+  const curso = (cursos.find((c) => c.id === curso_id)?.nombre || 'curso').normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '')
+  return { blob: new Blob([csv], { type: 'text/csv' }), nombre: `LENTE_resultados_${curso}_${new Date().toISOString().slice(0, 10)}.csv` }
+}
+
 const PLANTILLA_CSV = '\uFEFFnombre_completo;grado\r\nAna Sofía Ejemplo Ruiz;5\r\nJuan Pablo Ejemplo Gómez;7\r\nValentina Ejemplo Castro;\r\n'
 async function cargaDemo(curso_id: number, archivo: File, confirmar: boolean): Promise<ResultadoCarga> {
   if (!/\.csv$/i.test(archivo.name)) throw Object.assign(new Error('En el modo demo usa la plantilla CSV (el Excel lo lee el servidor real).'), { status: 422 })
@@ -302,6 +330,7 @@ const rutas: Ruta[] = [
     if (b?.formato !== 'csv') throw Object.assign(new Error('En el modo demo solo se descarga la plantilla CSV (el Excel lo genera el servidor real).'), { status: 404 })
     return { blob: new Blob([PLANTILLA_CSV], { type: 'text/csv' }), nombre: 'LENTE_plantilla_estudiantes.csv' }
   }],
+  ['GET', /^\/cursos\/(\d+)\/resultados\/exportar$/, (m, b) => exportarDemo(+m[1], b ?? {})],
   ['POST', /^\/cursos\/(\d+)\/estudiantes\/carga$/, (m, b) => cargaDemo(+m[1], b.archivo, !!b.confirmar)],
   ['POST', /^\/cursos\/(\d+)\/estudiantes\/cuentas$/, (m) => estudiantes.filter((e) => e.curso_id === +m[1] && e.estado !== 'Inactivo' && !e.usuario).map((e) => cuentaDemo(e, true))],
   ['POST', /^\/estudiantes\/(\d+)\/cuenta$/, (m) => cuentaDemo(estudiantes.find((e) => e.id === +m[1])!, true)],
