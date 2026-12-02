@@ -45,24 +45,26 @@ function mensajeDeError(status: number, data: unknown): { mensaje: string; campo
   return { mensaje: 'Algo salió mal. Intenta de nuevo.' }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  if (DEMO) return demoRequest<T>(method, path, body)
+function cabeceras(json: boolean): Record<string, string> {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (json) headers['Content-Type'] = 'application/json'
   const t = token.leer()
   if (t) headers.Authorization = `Bearer ${t}`
   const s = supervision.leer()
   if (s) headers['X-Como-Profesor'] = String(s.id)
+  return headers
+}
+
+async function llamar(method: string, path: string, headers: Record<string, string>, body?: BodyInit): Promise<Response> {
   let res: Response
   try {
-    res = await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+    res = await fetch(BASE + path, { method, headers, body })
   } catch {
     throw new ApiError(0, 'No hay conexión con el servidor. Revisa la VPN o la red de la universidad.')
   }
-  if (res.status === 204) return undefined as T
-  let data: unknown = null
-  try { data = await res.json() } catch { /* respuesta sin cuerpo */ }
   if (!res.ok) {
+    let data: unknown = null
+    try { data = await res.json() } catch { /* respuesta sin cuerpo */ }
     const { mensaje, campo } = mensajeDeError(res.status, data)
     if (res.status === 401 && path !== '/auth/login') {
       token.borrar()
@@ -70,7 +72,49 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
     throw new ApiError(res.status, mensaje, campo)
   }
-  return data as T
+  return res
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  if (DEMO) return demoRequest<T>(method, path, body)
+  const res = await llamar(method, path, cabeceras(body !== undefined), body === undefined ? undefined : JSON.stringify(body))
+  if (res.status === 204) return undefined as T
+  try { return (await res.json()) as T } catch { return undefined as T }
+}
+
+// Sube un archivo (multipart). El navegador pone el Content-Type con su separador.
+async function subir<T>(path: string, archivo: File): Promise<T> {
+  if (DEMO) return demoRequest<T>('POST', path, { archivo })
+  const datos = new FormData()
+  datos.append('archivo', archivo)
+  const res = await llamar('POST', path, cabeceras(false), datos)
+  return (await res.json()) as T
+}
+
+// Descarga un archivo de la API (con el token) y lo guarda en el equipo con el nombre que manda el servidor.
+async function descargar(path: string, porDefecto: string): Promise<void> {
+  let blob: Blob
+  let nombre = porDefecto
+  if (DEMO) {
+    ({ blob, nombre } = await demoRequest<{ blob: Blob; nombre: string }>('GET', path))
+  } else {
+    const res = await llamar('GET', path, cabeceras(false))
+    const m = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') || '')
+    if (m) nombre = m[1]
+    blob = await res.blob()
+  }
+  guardarArchivo(blob, nombre)
+}
+
+export function guardarArchivo(blob: Blob, nombre: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nombre
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export const api = {
@@ -79,6 +123,8 @@ export const api = {
   patch: <T>(p: string, b: unknown) => request<T>('PATCH', p, b),
   put: <T>(p: string, b: unknown) => request<T>('PUT', p, b),
   del: <T>(p: string) => request<T>('DELETE', p),
+  subir,
+  descargar,
 }
 
 // Código único por respuesta: si la red falla se reintenta con el MISMO código (sin duplicados).
