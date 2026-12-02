@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, ahora, nuevoCodigo } from '../api/client'
 import type { ActividadVista, EstadoMacro, EstadoSuper, ResultadoActividad, TipoPalabra } from '../api/types'
 import { Cargando, ErrorCaja, TIPO_PALABRA, iniciales } from '../components/ui'
+import { useSesion } from '../auth'
 
 // Actividad en modo aula según docs/diseno/mockups/Mock-Actividad.html.
 // Todas las calificaciones vienen de la API; aquí solo se muestran.
@@ -104,9 +105,14 @@ export default function Actividad() {
     setError(e)
   }, [cargar])
 
+  // Con su propia cuenta, el estudiante vuelve a «Mis actividades»; en modo aula, el profesor
+  // vuelve a la pantalla anterior (su curso).
+  const { usuario } = useSesion()
+  const esEstudiante = usuario?.rol === 'estudiante'
   function salir() {
     salirPantallaCompleta()
-    nav(-1)
+    if (esEstudiante) nav('/mis-actividades')
+    else nav(-1)
   }
 
   if (!vista) return <div style={{ padding: 32 }}>{error ? <ErrorCaja error={error} /> : <Cargando texto="Abriendo la actividad" />}</div>
@@ -123,7 +129,7 @@ export default function Actividad() {
         </div>
       )}
       <header className="act-cabecera" style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '14px clamp(16px, 4vw, 36px)', borderBottom: '2px solid var(--borde)', background: '#FFFFFF' }}>
-        <button type="button" onClick={salir} aria-label="Salir del modo aula" className="btn btn-sec btn-peq" style={{ minHeight: 44, color: 'var(--gris)', borderColor: 'var(--borde)', gap: 6 }}>
+        <button type="button" onClick={salir} aria-label={esEstudiante ? 'Volver a mis actividades' : 'Salir del modo aula'} className="btn btn-sec btn-peq" style={{ minHeight: 44, color: 'var(--gris)', borderColor: 'var(--borde)', gap: 6 }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>Salir
         </button>
         <div role="progressbar" aria-label="Avance de la actividad" aria-valuenow={Math.round((hechos.filter(Boolean).length / 3) * 100)} aria-valuemin={0} aria-valuemax={100} className="act-progreso" style={{ flexGrow: 1, display: 'flex', gap: 8 }}>
@@ -156,7 +162,7 @@ export default function Actividad() {
       ) : vista.paso === 'micro' ? (
         <PasoMicro key={vista.id + 'w'} vista={vista} onRevisado={marcarRevisado} onListo={cargar} onError={manejar} />
       ) : (
-        <PasoResultado vista={vista} onSalir={salir} />
+        <PasoResultado vista={vista} onSalir={salir} boton={esEstudiante ? 'VOLVER A MIS ACTIVIDADES' : 'TERMINAR Y VOLVER AL PANEL'} />
       )}
     </div>
   )
@@ -604,7 +610,7 @@ function PasoMicro({ vista, onRevisado, onListo, onError }: PropsPaso) {
 /* ---------- RESULTADO ---------- */
 const VEREDICTO: Record<string, string> = { coincide: 'Lograda', coincide_en_parte: 'En parte', por_mejorar: 'Por mejorar' }
 
-function PasoResultado({ vista, onSalir }: { vista: ActividadVista; onSalir: () => void }) {
+function PasoResultado({ vista, onSalir, boton }: { vista: ActividadVista; onSalir: () => void; boton: string }) {
   const [r, setR] = useState<ResultadoActividad | null>(null)
   const [error, setError] = useState<unknown>(null)
   useEffect(() => { api.get<ResultadoActividad>(`/actividades/${vista.id}/resultado`).then(setR).catch(setError) }, [vista.id])
@@ -648,7 +654,7 @@ function PasoResultado({ vista, onSalir }: { vista: ActividadVista; onSalir: () 
           <strong style={{ fontWeight: 900 }}>Para la próxima:</strong> {r.recomendaciones.join(' ')}
         </div>
       )}
-      <button type="button" className="btn" onClick={onSalir} style={{ minHeight: 54, padding: '15px 28px', fontSize: 16 }}>TERMINAR Y VOLVER AL PANEL</button>
+      <button type="button" className="btn" onClick={onSalir} style={{ minHeight: 54, padding: '15px 28px', fontSize: 16 }}>{boton}</button>
     </main>
   )
 }

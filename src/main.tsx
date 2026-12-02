@@ -13,17 +13,21 @@ import Revision from './pages/Revision'
 import Panel from './pages/Panel'
 import Admin from './pages/Admin'
 import Progreso from './pages/Progreso'
+import MisActividades from './pages/MisActividades'
 
-// Sin `rol`, cualquier sesión entra. Con `rol`, quien tenga otro rol vuelve a su inicio.
+// Sin `rol`, cualquier sesión entra. Con `rol` (uno o varios), quien tenga otro rol vuelve a su inicio.
 // El administrador que eligió un profesor (modo supervisión) también entra a las pantallas del profesor.
-function Privada({ children, rol }: { children: ReactNode; rol?: 'administrador' | 'profesor' }) {
+type RolPantalla = 'administrador' | 'profesor' | 'estudiante'
+
+function Privada({ children, rol }: { children: ReactNode; rol?: RolPantalla | RolPantalla[] }) {
   const { usuario, cargando, supervisado } = useSesion()
   const loc = useLocation()
   if (cargando) return <Cargando />
   if (!usuario) return <Navigate to="/login" replace />
   if (usuario.debe_cambiar_clave && loc.pathname !== '/cambiar-clave') return <Navigate to="/cambiar-clave" replace />
-  const adminSupervisando = rol === 'profesor' && usuario.rol === 'administrador' && !!supervisado
-  if (rol && usuario.rol !== rol && !adminSupervisando) return <Navigate to={inicioDe(usuario)} replace />
+  const roles = rol === undefined ? null : Array.isArray(rol) ? rol : [rol]
+  const adminSupervisando = !!roles?.includes('profesor') && usuario.rol === 'administrador' && !!supervisado
+  if (roles && !roles.includes(usuario.rol as RolPantalla) && !adminSupervisando) return <Navigate to={inicioDe(usuario)} replace />
   return <>{children}</>
 }
 
@@ -42,7 +46,9 @@ function App() {
       <Route path="/estudiantes/:id" element={<Profe><Progreso /></Profe>} />
       <Route path="/textos" element={<Profe><Textos /></Profe>} />
       <Route path="/textos/:id" element={<Profe><Revision /></Profe>} />
-      <Route path="/actividad/:id" element={<Profe><Actividad /></Profe>} />
+      <Route path="/mis-actividades" element={<Privada rol="estudiante"><MisActividades /></Privada>} />
+      {/* La actividad la abre el profesor (modo aula) o el estudiante con su cuenta */}
+      <Route path="/actividad/:id" element={<Privada rol={['profesor', 'estudiante']}><Actividad /></Privada>} />
       <Route path="*" element={<Navigate to={usuario ? inicioDe(usuario) : '/login'} replace />} />
     </Routes>
   )

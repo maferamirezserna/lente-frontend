@@ -70,6 +70,7 @@ const textos: TextoDetalle[] = [
 function usuarioDemo() {
   let rol = 'profesor'
   try { rol = sessionStorage.getItem('lente-demo-rol') || 'profesor' } catch { /* nada */ }
+  if (rol === 'estudiante') return { id: 501, rol, nombre: 'Sofía Martínez', debe_cambiar_clave: false, estudiante_id: 1 }
   return rol === 'administrador'
     ? { id: 99, rol, nombre: 'Administración del colegio', debe_cambiar_clave: false }
     : { id: 1, rol, nombre: 'Prof. Julián Castro', debe_cambiar_clave: false }
@@ -157,7 +158,8 @@ type Ruta = [string, RegExp, (m: RegExpMatchArray, body: any) => unknown]
 const rutas: Ruta[] = [
   ['POST', /^\/auth\/login$/, (_m, b) => {
     const admin = b?.usuario === 'admin'
-    try { sessionStorage.setItem('lente-demo-rol', admin ? 'administrador' : 'profesor') } catch { /* nada */ }
+    const rol = admin ? 'administrador' : b?.usuario === 'estudiante' ? 'estudiante' : 'profesor'
+    try { sessionStorage.setItem('lente-demo-rol', rol) } catch { /* nada */ }
     return { access_token: 'demo', token_type: 'bearer', usuario: usuarioDemo() }
   }],
   ['GET', /^\/auth\/yo$/, () => usuarioDemo()],
@@ -290,7 +292,29 @@ const rutas: Ruta[] = [
   }],
   ['DELETE', /^\/textos\/(\d+)\/preguntas\/(\d+)$/, (m) => { const t = textos.find((x) => x.id === +m[1])!; t.preguntas = t.preguntas.filter((p) => p.id !== +m[2]); return undefined }],
   ['DELETE', /^\/textos\/(\d+)\/palabras\/(\d+)$/, (m) => { const t = textos.find((x) => x.id === +m[1])!; t.palabras = t.palabras.filter((p) => p.id !== +m[2]); return undefined }],
-  ['POST', /^\/actividades$/, (_m, b) => nuevaActividad(b.estudiante_id, b.texto_id)],
+  // El estudiante con su cuenta no envía estudiante_id (sale de su sesión): en el demo es Sofía (1)
+  ['POST', /^\/actividades$/, (_m, b) => {
+    // Como el backend: si hay una en curso para ese estudiante y texto, se retoma
+    const est = b.estudiante_id ?? 1
+    const enCurso = [...actividades.values()].find((a) => a.vista.estudiante_id === est && a.vista.texto_id === b.texto_id && !a.resultado)
+    return enCurso ? vistaPaso(enCurso) : nuevaActividad(est, b.texto_id)
+  }],
+  ['GET', /^\/estudiantes\/yo$/, () => { const e = estudiantes[0]; return { id: e.id, nombre: e.nombre, curso: '7.° A', grado: e.grado, grado_texto: e.grado_texto, nivel_escolar: e.nivel_escolar, puntos: e.puntos, nivel: e.nivel, racha: e.racha, mejor_racha: e.mejor_racha } }],
+  ['GET', /^\/estudiantes\/yo\/actividades$/, () => {
+    let anterioresHechas = true
+    return [...new Set([...(activosEnCurso[1] || []), ...textos.filter((t) => t.estado === 'aprobado').map((t) => t.id)])].map((id) => {
+      const t = textos.find((x) => x.id === id)!
+      const suyas = [...actividades.values()].filter((a) => a.vista.estudiante_id === 1 && a.vista.texto_id === id)
+      const hecha = suyas.find((a) => a.resultado)
+      const curso = suyas.find((a) => !a.resultado)
+      const estado = hecha ? 'terminada' : curso ? 'en_curso' : 'pendiente'
+      const item = { texto_id: id, titulo: t.titulo, fuente: t.fuente, tipo: t.tipo, activado_en: iso(2), estado,
+        actividad_id: hecha?.vista.id ?? curso?.vista.id ?? null, bloqueada: estado === 'pendiente' && !anterioresHechas,
+        resultado: hecha?.resultado ? { macro: hecha.resultado.macro.resultado, super: hecha.resultado.super.resultado, micro: hecha.resultado.micro.resultado, puntos: hecha.resultado.puntos_ganados } : null }
+      anterioresHechas = anterioresHechas && estado === 'terminada'
+      return item
+    })
+  }],
   ['GET', /^\/actividades\/(\d+)$/, (m) => vistaPaso(actividades.get(+m[1])!)],
   ['POST', /^\/actividades\/(\d+)\/macro$/, (m, b): EstadoMacro => {
     const a = actividades.get(+m[1])!
