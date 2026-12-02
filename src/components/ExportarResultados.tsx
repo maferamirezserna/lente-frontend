@@ -2,8 +2,31 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api/client'
 import { ErrorCaja } from './ui'
 
-// Ventana «Exportar resultados» del Panel del curso (Fase 5). Descarga del backend:
-// GET /cursos/{id}/resultados/exportar?formato&identificar&desde&hasta&incluir_incompletas
+// Ventana para descargar resultados (Fase 5). Sirve para dos casos:
+// - Panel del curso:        GET /cursos/{id}/resultados/exportar
+// - Progreso del estudiante: GET /estudiantes/{id}/resultados/exportar (informe de uno solo)
+// Ambos con ?formato&identificar&desde&hasta&incluir_incompletas
+
+const TEXTOS = {
+  curso: {
+    titulo: 'Exportar resultados',
+    resumen: 'una fila por actividad, con idea principal, organización y palabras con carga.',
+    excel: 'Con el logo de LENTE, resumen del curso, resultados por estudiante y diccionario de columnas.',
+    identificar: 'Identificar a los estudiantes por',
+    codigo: 'Para el estudio: el archivo no lleva ningún nombre. El código no cambia entre exportaciones.',
+    vacias: 'Vacías = todas las actividades del curso.',
+    archivo: 'LENTE_resultados',
+  },
+  estudiante: {
+    titulo: 'Descargar informe del estudiante',
+    resumen: 'sus resultados, su evolución y cada actividad que hizo.',
+    excel: 'Con el logo de LENTE, su resumen, logros y pendientes, una gráfica de su evolución y diccionario.',
+    identificar: 'Identificar al estudiante por',
+    codigo: 'Su código del curso (el mismo de la exportación del curso): el archivo no lleva su nombre.',
+    vacias: 'Vacías = todas sus actividades.',
+    archivo: 'LENTE_informe',
+  },
+}
 
 type Formato = 'xlsx' | 'csv'
 type Identificar = 'nombre' | 'codigo'
@@ -29,9 +52,10 @@ function Opcion({ nombre, valor, actual, titulo, detalle, onElegir }: {
 const grupo = { border: 0, margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 } as const
 const leyenda = { padding: 0, marginBottom: 8, fontWeight: 900, fontSize: 15, color: 'var(--tinta)' } as const
 
-export default function ExportarResultados({ cursoId, curso, abierto, onCerrar }: {
-  cursoId: string; curso: string; abierto: boolean; onCerrar: () => void
+export default function ExportarResultados({ tipo, id, nombre, abierto, onCerrar }: {
+  tipo: 'curso' | 'estudiante'; id: string; nombre: string; abierto: boolean; onCerrar: () => void
 }) {
+  const t = TEXTOS[tipo]
   const ref = useRef<HTMLDialogElement>(null)
   const [formato, setFormato] = useState<Formato>('xlsx')
   const [identificar, setIdentificar] = useState<Identificar>('nombre')
@@ -60,7 +84,7 @@ export default function ExportarResultados({ cursoId, curso, abierto, onCerrar }
     if (desde) q.set('desde', desde)
     if (hasta) q.set('hasta', hasta)
     try {
-      await api.descargar(`/cursos/${cursoId}/resultados/exportar?${q}`, `LENTE_resultados.${formato}`)
+      await api.descargar(`/${tipo === 'curso' ? 'cursos' : 'estudiantes'}/${id}/resultados/exportar?${q}`, `${t.archivo}.${formato}`)
       setListo(true)
     } catch (e) { setError(e) } finally { setOcupado(false) }
   }
@@ -73,8 +97,8 @@ export default function ExportarResultados({ cursoId, curso, abierto, onCerrar }
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2F5BEA" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
           </span>
           <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <h2 id="exportar-titulo" style={{ margin: 0, fontWeight: 900, fontSize: 20, lineHeight: 1.25, color: 'var(--tinta)' }}>Exportar resultados</h2>
-            <span style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--gris)' }}>{curso}: una fila por actividad, con idea principal, organización y palabras con carga.</span>
+            <h2 id="exportar-titulo" style={{ margin: 0, fontWeight: 900, fontSize: 20, lineHeight: 1.25, color: 'var(--tinta)' }}>{t.titulo}</h2>
+            <span style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--gris)' }}>{nombre}: {t.resumen}</span>
           </div>
         </div>
 
@@ -83,7 +107,7 @@ export default function ExportarResultados({ cursoId, curso, abierto, onCerrar }
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <Opcion nombre="formato" valor="xlsx" actual={formato} onElegir={() => setFormato('xlsx')}
               titulo={<>Excel (.xlsx) <span className="chip" style={{ background: 'var(--ok-fondo)', color: 'var(--ok-texto)', padding: '2px 8px', fontSize: 11.5 }}>Recomendado</span></>}
-              detalle="Con el logo de LENTE, resumen del curso, resultados por estudiante y diccionario de columnas." />
+              detalle={t.excel} />
             <Opcion nombre="formato" valor="csv" actual={formato} onElegir={() => setFormato('csv')}
               titulo="CSV" detalle="Solo la tabla de actividades, para otros programas de análisis." />
           </div>
@@ -91,12 +115,12 @@ export default function ExportarResultados({ cursoId, curso, abierto, onCerrar }
         </fieldset>
 
         <fieldset style={grupo}>
-          <legend style={leyenda}>Identificar a los estudiantes por</legend>
+          <legend style={leyenda}>{t.identificar}</legend>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <Opcion nombre="identificar" valor="nombre" actual={identificar} onElegir={() => setIdentificar('nombre')}
               titulo="Nombre" detalle="Para el seguimiento del profesor." />
             <Opcion nombre="identificar" valor="codigo" actual={identificar} onElegir={() => setIdentificar('codigo')}
-              titulo="Código (E01, E02…)" detalle="Para el estudio: el archivo no lleva ningún nombre. El código no cambia entre exportaciones." />
+              titulo="Código (E01, E02…)" detalle={t.codigo} />
           </div>
         </fieldset>
 
@@ -111,7 +135,7 @@ export default function ExportarResultados({ cursoId, curso, abierto, onCerrar }
             </label>
           </div>
           {fechasAlReves && <p role="alert" className="aviso aviso-error" style={{ margin: 0 }}>La fecha «desde» no puede ser posterior a «hasta».</p>}
-          {!desde && !hasta && <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--gris)' }}>Vacías = todas las actividades del curso.</span>}
+          {!desde && !hasta && <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--gris)' }}>{t.vacias}</span>}
         </fieldset>
 
         <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
