@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Alerta, Panel as PanelT } from '../api/types'
+import ExportarResultados from '../components/ExportarResultados'
 import { AZULES, Avatar, Barra, Cargando, ErrorCaja, Pagina, PestanasCurso, Volver, pct, useDatos } from '../components/ui'
 
 // Panel del curso según docs/diseno/mockups/Mock-Panel.html.
@@ -41,6 +42,7 @@ export default function Panel() {
   const alertas = useDatos(() => api.get<Alerta[]>('/alertas?atendida=false'), [])
   const [error, setError] = useState<unknown>(null)
   const [atendiendo, setAtendiendo] = useState<number | null>(null)
+  const [exportar, setExportar] = useState(false)
 
   async function atender(a: Alerta) {
     setError(null)
@@ -69,13 +71,22 @@ export default function Panel() {
         <span>Panel del curso</span>
       </nav>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-        <div aria-hidden="true" style={{ width: 54, height: 54, borderRadius: 16, background: 'var(--cobalto)', borderBottom: '4px solid var(--cobalto-borde)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 18 }}>{d ? insignia(d.curso) : ''}</div>
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <h1 style={{ margin: 0, fontWeight: 900, fontSize: 32 }}>Panel de {d?.curso || 'curso'}</h1>
-          {d && <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--gris)' }}>{d.estudiantes_activos} {d.estudiantes_activos === 1 ? 'estudiante activo' : 'estudiantes activos'} · {d.participaron} ya {d.participaron === 1 ? 'participó' : 'participaron'}</span>}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: '1 1 260px', minWidth: 0 }}>
+          <div aria-hidden="true" style={{ width: 54, height: 54, flexShrink: 0, borderRadius: 16, background: 'var(--cobalto)', borderBottom: '4px solid var(--cobalto-borde)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 18 }}>{d ? insignia(d.curso) : ''}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+            <h1 style={{ margin: 0, fontWeight: 900, fontSize: 32 }}>Panel de {d?.curso || 'curso'}</h1>
+            {d && <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--gris)' }}>{d.estudiantes_activos} {d.estudiantes_activos === 1 ? 'estudiante activo' : 'estudiantes activos'} · {d.participaron} ya {d.participaron === 1 ? 'participó' : 'participaron'}</span>}
+          </div>
         </div>
+        {d && (
+          <button type="button" className="btn btn-sec btn-peq" onClick={() => setExportar(true)} style={{ marginLeft: 'auto', minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+            EXPORTAR RESULTADOS
+          </button>
+        )}
       </div>
+      {d && <ExportarResultados cursoId={id} curso={d.curso} abierto={exportar} onCerrar={() => setExportar(false)} />}
       <PestanasCurso id={id} actual="panel" />
 
       {p.cargando && <Cargando texto="Cargando el panel" />}
