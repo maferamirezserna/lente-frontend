@@ -1,6 +1,6 @@
 // MODO DEMO (npm run demo): datos de ejemplo en el navegador para ver el diseño sin backend ni VPN.
 // No reemplaza a la API: las calificaciones reales las hace la base de datos.
-import type { ActividadVista, Alerta, Curso, Estudiante, EstadoMacro, Panel, ResultadoActividad, TextoDetalle } from './types'
+import type { ActividadVista, Alerta, CuentaEstudiante, Curso, Estudiante, EstadoMacro, Panel, ResultadoActividad, ResultadoCarga, TextoDetalle } from './types'
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const iso = (d = 0) => new Date(Date.now() - d * 86400000).toISOString()
@@ -31,6 +31,76 @@ const estudiantes: Estudiante[] = [
   est(5, 'Valentina Ríos', 1, 7, [70, 68, 58], 300, 3), est(6, 'Samuel Ospina', 1, 7, [null, null, null], 0, 0),
   est(7, 'Lucía Pérez', 2, 7, [60, 50, 40], 150, 2), est(8, 'Tomás Arango', 3, 4, [80, 66, 60], 260, 5),
 ]
+estudiantes[0].usuario = 'sofia.martinez'
+estudiantes[3].usuario = 'mateo.gomez'
+
+// ---- Cuentas (Fase 3): mismas reglas que el backend, en pequeño
+const PALABRAS = ['rana', 'nube', 'sol', 'lago', 'pato', 'roca', 'mango', 'tigre', 'luna', 'arena']
+const azar = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]
+function claveEstudianteDemo() {
+  const a = azar(PALABRAS)
+  const b = azar(PALABRAS.filter((p) => p !== a))
+  return `${a}-${b}-${azar([2, 3, 4, 5, 6, 7, 8, 9])}${azar([2, 3, 4, 5, 6, 7, 8, 9])}`
+}
+const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z\s]/g, '').split(/\s+/).filter(Boolean)
+function usuarioEstudianteDemo(nombre: string) {
+  const p = sinTildes(nombre)
+  const base = p.length >= 4 ? `${p[0]}.${p[p.length - 2]}` : p.length >= 2 ? `${p[0]}.${p[1]}` : `${p[0]}.est`
+  let u = base
+  for (let n = 2; estudiantes.some((e) => e.usuario === u); n++) u = `${base}${n}`
+  return u
+}
+function cuentaDemo(e: Estudiante, nueva: boolean): CuentaEstudiante {
+  if (nueva) {
+    if (e.usuario) throw Object.assign(new Error('Este estudiante ya tiene cuenta. Si olvidó la clave, restablécela.'), { status: 409 })
+    e.usuario = usuarioEstudianteDemo(e.nombre)
+  } else if (!e.usuario) throw Object.assign(new Error('Este estudiante aún no tiene cuenta.'), { status: 409 })
+  return { estudiante_id: e.id, nombre: e.nombre, usuario: e.usuario!, clave_temporal: claveEstudianteDemo() }
+}
+function agregarDemo(curso_id: number, nombre: string, grado: number | null) {
+  const c = cursos.find((x) => x.id === curso_id)!
+  const e = est(Math.max(...estudiantes.map((x) => x.id)) + 1, nombre, c.id, grado ?? 7, [null, null, null], 0, 0)
+  if (grado == null) Object.assign(e, { grado: null, grado_texto: 'Sin grado' })
+  estudiantes.push(e)
+  c.estudiantes += 1
+  return e
+}
+const PLANTILLA_CSV = '\uFEFFnombre_completo;grado\r\nAna Sofía Ejemplo Ruiz;5\r\nJuan Pablo Ejemplo Gómez;7\r\nValentina Ejemplo Castro;\r\n'
+async function cargaDemo(curso_id: number, archivo: File, confirmar: boolean): Promise<ResultadoCarga> {
+  if (!/\.csv$/i.test(archivo.name)) throw Object.assign(new Error('En el modo demo usa la plantilla CSV (el Excel lo lee el servidor real).'), { status: 422 })
+  const texto = (await archivo.text()).replace(/^\uFEFF/, '')
+  const lineas = texto.split(/\r?\n/)
+  const sep = (lineas[0].match(/;/g) || []).length >= (lineas[0].match(/,/g) || []).length ? ';' : ','
+  const filas = lineas.map((l) => l.split(sep).map((x) => x.trim().replace(/^"|"$/g, '')))
+  if ((filas[0][0] || '').toLowerCase() !== 'nombre_completo' || (filas[0][1] || '').toLowerCase() !== 'grado')
+    throw Object.assign(new Error('Los encabezados deben ser «nombre_completo» y «grado» (fila 1). Descarga la plantilla y copia tus datos en ella.'), { status: 422 })
+  const clave = (n: string) => sinTildes(n).join(' ')
+  const enCurso = new Set(estudiantes.filter((e) => e.curso_id === curso_id).map((e) => clave(e.nombre)))
+  const vistos = new Set<string>()
+  const r: ResultadoCarga = { validas: [], omitidas: [], avisos: [], creados: 0, credenciales: [] }
+  let ejemplos = 0, vacias = 0
+  filas.slice(1).forEach(([nombre = '', g = ''], i) => {
+    const fila = i + 2
+    if (!nombre && !g) { vacias++; return }
+    const k = clave(nombre)
+    const grado = g ? Number(g.replace(/[°º.\s]/g, '')) : null
+    if (!nombre) r.omitidas.push({ fila, nombre: null, motivo: 'Falta el nombre del estudiante.' })
+    else if (k.split(' ').includes('ejemplo')) { ejemplos++; r.omitidas.push({ fila, nombre, motivo: 'Es una fila de ejemplo de la plantilla: bórrala.' }) }
+    else if (grado != null && !(grado >= 3 && grado <= 11)) r.omitidas.push({ fila, nombre, motivo: `El grado «${g}» no es válido: usa un número de 3 a 11 o déjalo vacío.` })
+    else if (vistos.has(k)) r.omitidas.push({ fila, nombre, motivo: 'Está repetido en el archivo.' })
+    else if (enCurso.has(k)) r.omitidas.push({ fila, nombre, motivo: 'Ya está en este curso.' })
+    else { vistos.add(k); r.validas.push({ fila, nombre, grado }) }
+  })
+  vacias = Math.max(0, vacias - 1)   // la última línea del archivo siempre llega vacía
+  if (ejemplos) r.avisos.push(`Dejaste ${ejemplos} fila(s) de ejemplo de la plantilla: no se cargarán. Bórralas la próxima vez.`)
+  if (vacias) r.avisos.push(`Se ignoraron ${vacias} fila(s) vacía(s).`)
+  if (!r.validas.length) r.avisos.push('No hay estudiantes nuevos para cargar.')
+  if (!confirmar) return r
+  if (!r.validas.length) throw Object.assign(new Error('No hay estudiantes nuevos para cargar.'), { status: 422 })
+  r.credenciales = r.validas.map((v) => cuentaDemo(agregarDemo(curso_id, v.nombre, v.grado), true))
+  r.creados = r.credenciales.length
+  return r
+}
 const textos: TextoDetalle[] = [
   {
     id: 1, tipo: 'noticia', titulo: 'Miles de jóvenes «invaden» el parque', fuente: 'El Diario', nota: null, estado: 'aprobado',
@@ -225,13 +295,17 @@ const rutas: Ruta[] = [
   }],
   ['GET', /^\/cursos\/(\d+)\/estudiantes$/, (m) => estudiantes.filter((e) => e.curso_id === +m[1])],
   ['POST', /^\/cursos\/(\d+)\/estudiantes$/, (m, b) => {
-    const c = cursos.find((x) => x.id === +m[1])!
-    const e = est(Math.max(...estudiantes.map((x) => x.id)) + 1, b.nombre, c.id, b.grado ?? 7, [null, null, null], 0, 0)
-    if (b.grado == null) Object.assign(e, { grado: null, grado_texto: 'Sin grado' })
-    estudiantes.push(e)
-    c.estudiantes += 1
-    return e
+    const e = agregarDemo(+m[1], b.nombre, b.grado ?? null)
+    return { ...e, cuenta: cuentaDemo(e, true) }
   }],
+  ['GET', /^\/cursos\/(\d+)\/estudiantes\/plantilla$/, (_m, b) => {
+    if (b?.formato !== 'csv') throw Object.assign(new Error('En el modo demo solo se descarga la plantilla CSV (el Excel lo genera el servidor real).'), { status: 404 })
+    return { blob: new Blob([PLANTILLA_CSV], { type: 'text/csv' }), nombre: 'LENTE_plantilla_estudiantes.csv' }
+  }],
+  ['POST', /^\/cursos\/(\d+)\/estudiantes\/carga$/, (m, b) => cargaDemo(+m[1], b.archivo, !!b.confirmar)],
+  ['POST', /^\/cursos\/(\d+)\/estudiantes\/cuentas$/, (m) => estudiantes.filter((e) => e.curso_id === +m[1] && e.estado !== 'Inactivo' && !e.usuario).map((e) => cuentaDemo(e, true))],
+  ['POST', /^\/estudiantes\/(\d+)\/cuenta$/, (m) => cuentaDemo(estudiantes.find((e) => e.id === +m[1])!, true)],
+  ['POST', /^\/estudiantes\/(\d+)\/clave$/, (m) => cuentaDemo(estudiantes.find((e) => e.id === +m[1])!, false)],
   ['POST', /^\/cursos$/, (_m, b) => {
     const c: Curso = { id: Math.max(...cursos.map((x) => x.id)) + 1, nombre: b.nombre, institucion: b.institucion ?? null, anio: b.anio ?? new Date().getFullYear(), activo: true, estudiantes: 0 }
     cursos.push(c)
@@ -345,10 +419,13 @@ const rutas: Ruta[] = [
 
 export async function demoRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
   await espera(250)
-  const limpio = path.split('?')[0]
+  const [limpio, consulta = ''] = path.split('?')
+  const params = Object.fromEntries(new URLSearchParams(consulta))
+  if (params.confirmar) Object.assign(params, { confirmar: params.confirmar === 'true' })
+  const cuerpo = Object.keys(params).length ? { ...params, ...(body as object | undefined) } : body
   for (const [met, re, fn] of rutas) {
     const m = limpio.match(re)
-    if (met === method && m) return fn(m, body) as T
+    if (met === method && m) return (await fn(m, cuerpo)) as T
   }
   throw Object.assign(new Error('Esta acción no está disponible en el modo demo.'), { status: 404 })
 }

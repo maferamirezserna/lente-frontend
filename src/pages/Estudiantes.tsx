@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
-import type { ActividadVista, Alerta, Curso, Estudiante, TextoEnCurso } from '../api/types'
-import { AZULES, Avatar, Cargando, ErrorCaja, Pagina, PestanasCurso, Volver, pct, tipoTexto, useDatos } from '../components/ui'
+import type { ActividadVista, Alerta, CuentaEstudiante, Curso, Estudiante, EstudianteCreado, TextoEnCurso } from '../api/types'
+import { CargaMasiva, VentanaCredenciales } from '../components/CuentasEstudiantes'
+import { AZULES, Avatar, Cargando, Confirmar, ErrorCaja, Pagina, PestanasCurso, Volver, pct, tipoTexto, useDatos } from '../components/ui'
 
 // Pantalla del curso (modo aula) según docs/diseno/mockups/Mock-Estudiantes.html.
 
@@ -29,8 +30,8 @@ function BarrasAvance({ e }: { e: Estudiante }) {
   )
 }
 
-// Agregar un estudiante o corregir el nombre y el grado de uno que ya está en el curso.
-function FormEstudiante({ cursoId, original, alTerminar }: { cursoId: string; original?: Estudiante; alTerminar: (cambio: boolean) => void }) {
+// Agregar un estudiante (con su cuenta) o corregir el nombre y el grado de uno que ya está en el curso.
+function FormEstudiante({ cursoId, original, alTerminar }: { cursoId: string; original?: Estudiante; alTerminar: (cambio: boolean, cuenta?: CuentaEstudiante) => void }) {
   const [nombre, setNombre] = useState(original?.nombre ?? '')
   const [grado, setGrado] = useState(original?.grado != null ? String(original.grado) : '')
   const [error, setError] = useState<unknown>(null)
@@ -44,9 +45,8 @@ function FormEstudiante({ cursoId, original, alTerminar }: { cursoId: string; or
     setError(null)
     const datos = { nombre: nombre.trim(), grado: grado ? Number(grado) : null }
     try {
-      if (original) await api.patch(`/estudiantes/${original.id}`, datos)
-      else await api.post(`/cursos/${cursoId}/estudiantes`, datos)
-      alTerminar(true)
+      if (original) { await api.patch(`/estudiantes/${original.id}`, datos); alTerminar(true) }
+      else alTerminar(true, (await api.post<EstudianteCreado>(`/cursos/${cursoId}/estudiantes`, datos)).cuenta)
     } catch (e) { setError(e) } finally { setEnviando(false) }
   }
 
@@ -84,6 +84,12 @@ export default function Estudiantes() {
   const [abriendo, setAbriendo] = useState(false)
   const [agregando, setAgregando] = useState(false)
   const [editando, setEditando] = useState<number | null>(null)
+  const [cargando, setCargando] = useState(false)
+  const [credenciales, setCredenciales] = useState<{ titulo: string; cuentas: CuentaEstudiante[] } | null>(null)
+  const [restablecer, setRestablecer] = useState<Estudiante | null>(null)
+  const [paraTodos, setParaTodos] = useState(false)
+  const [ocupadoCuenta, setOcupadoCuenta] = useState(false)
+  const [errorCuenta, setErrorCuenta] = useState<unknown>(null)
   const [error, setError] = useState<unknown>(null)
   const panelAula = useRef<HTMLElement>(null)
 
@@ -96,6 +102,22 @@ export default function Estudiantes() {
   const activos = (textos.datos || []).filter((t) => t.activo)
   const conAlerta = new Set((alertas.datos || []).filter((a) => !a.atendida).map((a) => a.estudiante_id))
   const c = curso.datos
+  const sinCuenta = (lista.datos || []).filter((e) => e.estado !== 'Inactivo' && !e.usuario)
+
+  function mostrarCuentas(titulo: string, cuentas: CuentaEstudiante[]) {
+    if (cuentas.length) setCredenciales({ titulo, cuentas })
+    lista.recargar()
+    curso.recargar()
+  }
+
+  // Crear la cuenta de uno, restablecer su clave o crear las de todos los que no tienen.
+  async function accionCuenta(hacer: () => Promise<CuentaEstudiante[]>, titulo: string) {
+    setOcupadoCuenta(true)
+    setErrorCuenta(null)
+    try { mostrarCuentas(titulo, await hacer()) }
+    catch (e) { setErrorCuenta(e) }
+    finally { setOcupadoCuenta(false); setRestablecer(null); setParaTodos(false) }
+  }
 
   function elegir(e: Estudiante) {
     setElegido(e)
@@ -131,11 +153,22 @@ export default function Estudiantes() {
           <h1 style={{ margin: 0, fontWeight: 900, fontSize: 34 }}>{c?.nombre || 'Curso'}</h1>
           {c && <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--gris)' }}>{c.estudiantes} {c.estudiantes === 1 ? 'estudiante' : 'estudiantes'} · {c.institucion || 'Colegio'} · {c.anio}</span>}
         </div>
-        {!agregando && <button type="button" className="btn btn-sec" onClick={() => setAgregando(true)} style={{ minHeight: 48, fontSize: 14 }}>+ AGREGAR ESTUDIANTE</button>}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {!cargando && <button type="button" className="btn btn-sec" onClick={() => { setCargando(true); setAgregando(false) }} style={{ minHeight: 48, fontSize: 14 }}>CARGAR DESDE ARCHIVO</button>}
+          {!agregando && <button type="button" className="btn btn-sec" onClick={() => { setAgregando(true); setCargando(false) }} style={{ minHeight: 48, fontSize: 14 }}>+ AGREGAR ESTUDIANTE</button>}
+        </div>
       </div>
       <PestanasCurso id={id} actual="estudiantes" />
 
-      {agregando && <FormEstudiante cursoId={id} alTerminar={(nuevo) => { setAgregando(false); if (nuevo) { lista.recargar(); curso.recargar() } }} />}
+      {agregando && <FormEstudiante cursoId={id} alTerminar={(nuevo, cuenta) => { setAgregando(false); if (nuevo) mostrarCuentas('Estudiante agregado: su cuenta', cuenta ? [cuenta] : []) }} />}
+      {cargando && <CargaMasiva cursoId={id} alCerrar={() => setCargando(false)} alCrear={(cuentas) => { setCargando(false); mostrarCuentas(`Se cargaron ${cuentas.length} ${cuentas.length === 1 ? 'estudiante' : 'estudiantes'}: sus cuentas`, cuentas) }} />}
+      {sinCuenta.length > 0 && (
+        <div className="aviso aviso-info" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <span>{sinCuenta.length === 1 ? '1 estudiante aún no tiene cuenta' : `${sinCuenta.length} estudiantes aún no tienen cuenta`} para entrar a LENTE por su cuenta.</span>
+          <button type="button" className="btn btn-peq" disabled={ocupadoCuenta} onClick={() => setParaTodos(true)}>CREAR CUENTAS PARA TODOS LOS QUE NO TIENEN</button>
+        </div>
+      )}
+      <ErrorCaja error={errorCuenta} />
       {lista.cargando && <Cargando texto="Cargando estudiantes" />}
       <ErrorCaja error={lista.error || curso.error} />
       {lista.datos && lista.datos.length === 0 && <div className="aviso aviso-info">Este curso aún no tiene estudiantes. Agrégalos con el botón «Agregar estudiante».</div>}
@@ -167,6 +200,14 @@ export default function Estudiantes() {
                     <span style={{ padding: '3px 8px', borderRadius: 999, background: '#F3F4F6', color: '#374151', fontWeight: 800, fontSize: 11.5 }}>{e.grado != null ? `${e.grado}.°` : 'Sin grado'}</span>
                     {conAlerta.has(e.id) && <span title="Podría necesitar acompañamiento" style={{ padding: '3px 8px', borderRadius: 999, background: 'var(--aviso-fondo)', color: 'var(--aviso-texto)', fontWeight: 800, fontSize: 11.5 }}>Acompañamiento</span>}
                     {sinActividades && <span style={{ padding: '3px 8px', borderRadius: 999, background: 'var(--hielo)', color: 'var(--cobalto-borde)', fontWeight: 800, fontSize: 11.5 }}>Sin actividades aún</span>}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 12.5, fontWeight: 800 }}>
+                    {e.usuario
+                      ? <span title="Usuario con el que entra a LENTE" style={{ color: 'var(--gris)' }}>Usuario: <span style={{ fontFamily: 'ui-monospace, Consolas, monospace', color: 'var(--tinta)' }}>{e.usuario}</span></span>
+                      : <span style={{ color: 'var(--gris-claro)' }}>Sin cuenta</span>}
+                    {e.estado !== 'Inactivo' && (e.usuario
+                      ? <button type="button" className="enlace-boton" disabled={ocupadoCuenta} onClick={() => setRestablecer(e)}>Restablecer clave</button>
+                      : <button type="button" className="enlace-boton" disabled={ocupadoCuenta} onClick={() => accionCuenta(async () => [await api.post<CuentaEstudiante>(`/estudiantes/${e.id}/cuenta`)], `Cuenta creada para ${e.nombre}`)}>Crear cuenta</button>)}
                   </div>
                 </div>
                 <BarrasAvance e={e} />
@@ -215,6 +256,18 @@ export default function Estudiantes() {
           </aside>
         )}
       </div>
+
+      <Confirmar abierto={!!restablecer} titulo={`¿Restablecer la clave de ${restablecer?.nombre ?? ''}?`} si="RESTABLECER" ocupado={ocupadoCuenta}
+        onNo={() => setRestablecer(null)}
+        onSi={() => restablecer && accionCuenta(async () => [await api.post<CuentaEstudiante>(`/estudiantes/${restablecer.id}/clave`)], `Clave nueva para ${restablecer.nombre}`)}>
+        Su clave actual dejará de funcionar y verás una nueva una sola vez. Si la cuenta estaba bloqueada por intentos fallidos, queda desbloqueada. Su usuario no cambia.
+      </Confirmar>
+      <Confirmar abierto={paraTodos} titulo={`¿Crear ${sinCuenta.length === 1 ? 'la cuenta' : `${sinCuenta.length} cuentas`}?`} si="CREAR CUENTAS" ocupado={ocupadoCuenta}
+        onNo={() => setParaTodos(false)}
+        onSi={() => accionCuenta(() => api.post<CuentaEstudiante[]>(`/cursos/${id}/estudiantes/cuentas`), 'Cuentas creadas')}>
+        A cada estudiante del curso que aún no tiene cuenta se le crea un usuario y una clave temporal. Verás las claves una sola vez para imprimirlas o descargarlas.
+      </Confirmar>
+      <VentanaCredenciales cuentas={credenciales?.cuentas ?? null} titulo={credenciales?.titulo ?? ''} onCerrar={() => setCredenciales(null)} />
     </Pagina>
   )
 }

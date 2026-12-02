@@ -23,6 +23,20 @@ export interface Estudiante {
   id: number; nombre: string; curso_id: number; curso: string; grado: number | null; grado_texto: string
   nivel_escolar: string; estado: string; puntos: number; nivel: number; racha: number; mejor_racha: number
   porcentaje_macro: number | null; porcentaje_super: number | null; porcentaje_micro: number | null
+  usuario?: string | null   // usuario de su cuenta; null si aún no tiene
+}
+
+// Cuenta recién creada o restablecida: la clave se muestra UNA sola vez (el servidor solo guarda su cifrado).
+export interface CuentaEstudiante { estudiante_id: number; nombre: string; usuario: string; clave_temporal: string }
+export type EstudianteCreado = Estudiante & { cuenta: CuentaEstudiante }
+
+// Carga masiva desde la plantilla: vista previa (confirmar=false) o resultado (confirmar=true).
+export interface ResultadoCarga {
+  validas: { fila: number; nombre: string; grado: number | null }[]
+  omitidas: { fila: number; nombre: string | null; motivo: string }[]
+  avisos: string[]
+  creados: number
+  credenciales: CuentaEstudiante[]
 }
 
 export type EstadoTexto = 'borrador' | 'preparando' | 'en_revision' | 'aprobado' | 'archivado'

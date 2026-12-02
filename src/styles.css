@@ -187,3 +187,23 @@ label.etiqueta { font-weight: 800; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Credenciales de estudiantes (Fase 3): ventana ancha y tarjetas que solo aparecen al imprimir */
+.dialogo-ancho { width: min(720px, calc(100% - 32px)); }
+.zona-impresion { display: none; }
+@media print {
+  body:has(.zona-impresion) > *:not(.zona-impresion) { display: none !important; }
+  body:has(.zona-impresion) dialog { display: none !important; }
+  .zona-impresion { display: block; }
+  .tarjetas-cuenta { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+  .tarjeta-cuenta { break-inside: avoid; border: 1.5px dashed #6B7280; border-radius: 5mm; padding: 5mm 6mm; display: flex; flex-direction: column; gap: 2.5mm; color: #111827; }
+  .tarjeta-marca { font-weight: 900; font-size: 11pt; letter-spacing: 2px; color: #2F5BEA; }
+  .tarjeta-nombre { font-weight: 900; font-size: 13pt; }
+  .tarjeta-dato { display: flex; justify-content: space-between; gap: 4mm; font-size: 11pt; }
+  .tarjeta-dato span { color: #4B5563; font-weight: 700; }
+  .tarjeta-dato strong { font-family: Consolas, 'Courier New', monospace; font-size: 13pt; }
+  .tarjeta-pie { font-size: 9pt; color: #4B5563; border-top: 1px solid #E5E7EB; padding-top: 2mm; }
+}
+/* Botón con aspecto de enlace (acciones pequeñas dentro de una fila) */
+.enlace-boton { border: 0; background: none; padding: 4px 2px; min-height: 32px; font: inherit; font-weight: 800; color: var(--cobalto); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.enlace-boton:disabled { color: var(--gris-claro); cursor: not-allowed; }
