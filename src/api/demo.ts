@@ -393,13 +393,21 @@ const rutas: Ruta[] = [
   ['POST', /^\/actividades\/(\d+)\/macro$/, (m, b): EstadoMacro => {
     const a = actividades.get(+m[1])!
     a.macro = { texto: b.texto, en: Date.now() }
+    a.vista = { ...a.vista, paso: 'super' }   // como el backend: el paso avanza al enviar la idea
     return { estado_ia: 'pendiente', analizando: true, mensaje: null, veredicto: null, faltantes: null, explicacion: null, cita: null, idea_principal: null }
   }],
   ['GET', /^\/actividades\/(\d+)\/macro$/, (m): EstadoMacro => {
     const a = actividades.get(+m[1])!
     if (!a.macro) return { estado_ia: 'sin_respuesta', analizando: false, mensaje: null, veredicto: null, faltantes: null, explicacion: null, cita: null, idea_principal: null }
-    const listo = Date.now() - a.macro.en > 4000
-    if (!listo) return { estado_ia: 'procesando', analizando: true, mensaje: null, veredicto: null, faltantes: null, explicacion: null, cita: null, idea_principal: null }
+    const lenta = /\blento\b/i.test(a.macro.texto)
+    const listo = Date.now() - a.macro.en > (lenta ? 120000 : 4000)
+    if (!listo) {
+      const t0 = textos.find((x) => x.id === a.vista.texto_id)!
+      const seguir = lenta && Date.now() - a.macro.en > 3000
+      return { estado_ia: 'procesando', analizando: true, veredicto: null, faltantes: null, explicacion: null, cita: null,
+        puede_seguir: seguir, idea_principal: seguir ? t0.idea_principal : null,
+        mensaje: seguir ? 'La revisión está tardando. Puedes seguir sin ella: te mostramos la idea principal del texto y verás la revisión de tu idea en el resultado.' : null }
+    }
     if (a.vista.paso === 'macro') a.vista = { ...a.vista, paso: 'super' }
     const t = textos.find((x) => x.id === a.vista.texto_id)!
     return { estado_ia: 'listo', analizando: false, mensaje: null, veredicto: 'coincide_en_parte', faltantes: 'Quién se queja: los vecinos.',
