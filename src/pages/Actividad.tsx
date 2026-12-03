@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, ahora, nuevoCodigo } from '../api/client'
-import type { ActividadVista, EstadoMacro, EstadoSuper, ResultadoActividad, TipoPalabra } from '../api/types'
+import type { ActividadVista, Ayuda, EstadoMacro, EstadoSuper, ResultadoActividad, TipoPalabra } from '../api/types'
 import { Cargando, ErrorCaja, TIPO_PALABRA, iniciales } from '../components/ui'
 import { useSesion } from '../auth'
 
@@ -194,6 +194,57 @@ function CaraLupa({ feliz }: { feliz?: boolean }) {
 const kicker = { fontWeight: 900, fontSize: 13, letterSpacing: 1, color: 'var(--cobalto)' } as const
 const tarjetaTexto = { position: 'relative', borderRadius: 20, border: '2px solid var(--borde)', borderBottomWidth: 5, background: '#FFFFFF', padding: '20px 22px', fontFamily: "'Lexend', sans-serif" } as const
 
+// Fase 6: título del paso con el botón «¿Qué es esto?». La ayuda viene de la API (texto de la
+// teoría de Van Dijk adaptado al grado); aquí no se escribe teoría para no agregar contenido.
+function CabezaPaso({ texto, ayuda }: { texto: string; ayuda?: Ayuda | null }) {
+  const [abierta, setAbierta] = useState(false)
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+      <span style={kicker}>{texto}</span>
+      {ayuda && <>
+        <button type="button" className="btn btn-sec btn-peq" onClick={() => setAbierta(true)} aria-haspopup="dialog" style={{ gap: 6, padding: '6px 12px 6px 8px' }}>
+          <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--cobalto)', color: '#FFFFFF', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 14 }}>?</span>
+          ¿Qué es esto?
+        </button>
+        <VentanaAyuda ayuda={ayuda} abierta={abierta} onCerrar={() => setAbierta(false)} />
+      </>}
+    </div>
+  )
+}
+
+function VentanaAyuda({ ayuda, abierta, onCerrar }: { ayuda: Ayuda; abierta: boolean; onCerrar: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (abierta && !d.open) d.showModal()
+    if (!abierta && d.open) d.close()
+  }, [abierta])
+  return (
+    <dialog ref={ref} className="dialogo dialogo-ayuda" aria-labelledby="ayuda-titulo" onCancel={(e) => { e.preventDefault(); onCerrar() }}
+      onClick={(e) => { if (e.target === e.currentTarget) onCerrar() }}>
+      <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span aria-hidden="true" style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--hielo)', color: 'var(--cobalto)', fontWeight: 900, fontSize: 24 }}>?</span>
+          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+            <span style={kicker}>¿QUÉ ES ESTO?</span>
+            <h2 id="ayuda-titulo" style={{ margin: 0, fontWeight: 900, fontSize: 21, lineHeight: 1.25, color: 'var(--tinta)' }}>{ayuda.titulo}</h2>
+          </div>
+        </div>
+        <p style={{ margin: 0, fontFamily: "'Lexend', sans-serif", fontSize: 16, lineHeight: 1.55, color: 'var(--tinta)' }}>{ayuda.que_es}</p>
+        <div style={{ padding: '14px 16px', borderRadius: 16, background: 'var(--hielo)', border: '2px solid var(--celeste-suave)' }}>
+          <strong style={{ display: 'block', marginBottom: 6, fontWeight: 900, fontSize: 15, color: 'var(--cobalto-borde)' }}>Pregúntate:</strong>
+          <ul style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6, fontFamily: "'Lexend', sans-serif", fontSize: 15, lineHeight: 1.45, color: 'var(--cobalto-borde)' }}>
+            {ayuda.preguntas.map((p) => <li key={p}>{p}</li>)}
+          </ul>
+        </div>
+        <span style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--gris)' }}>{ayuda.fuente}</span>
+        <button type="button" className="btn" onClick={onCerrar} autoFocus style={{ alignSelf: 'stretch' }}>ENTENDIDO</button>
+      </div>
+    </dialog>
+  )
+}
+
 // Dos columnas: la noticia a la izquierda y la tarea a la derecha, con barra inferior fija.
 // En celulares y tabletas el teclado en pantalla tapa la parte de abajo. Mientras se escribe,
 // el campo se mantiene en el espacio que queda libre: entre la cabecera y lo que esté más
@@ -381,7 +432,7 @@ function PasoMacro({ vista, onRevisado, onListo, onError }: PropsPaso) {
     <Trabajo
       izquierda={<Noticia vista={vista} cita={revisado ? estado?.cita : null} />}
       derecha={<>
-        <span style={kicker}>PASO 1 · IDEA PRINCIPAL</span>
+        <CabezaPaso texto="PASO 1 · IDEA PRINCIPAL" ayuda={vista.ayuda} />
         <h3 className="act-instruccion" style={{ margin: 0, fontWeight: 900, fontSize: 26, lineHeight: 1.2 }}>{vista.instruccion}</h3>
         {!estado && <>
           <label htmlFor="idea" style={{ fontWeight: 800, fontSize: 14, color: 'var(--gris)' }}>Tu respuesta</label>
@@ -449,7 +500,7 @@ function PasoSuper({ vista, onRevisado, onListo, onError }: PropsPaso) {
     <Trabajo
       izquierda={<Noticia vista={vista} />}
       derecha={<>
-        <span style={kicker}>PASO 2 · ORGANIZACIÓN</span>
+        <CabezaPaso texto="PASO 2 · ORGANIZACIÓN" ayuda={vista.ayuda} />
         {vista.instruccion && <p style={{ margin: 0, fontWeight: 700, fontSize: 15, color: 'var(--gris)' }}>{vista.instruccion}</p>}
         {vista.preguntas.map((p) => {
           const r = resultado(p.id)
@@ -583,7 +634,7 @@ function PasoMicro({ vista, onRevisado, onListo, onError }: PropsPaso) {
         </div>
       </>}
       derecha={<>
-        <span style={kicker}>PASO 3 · LENGUAJE</span>
+        <CabezaPaso texto="PASO 3 · LENGUAJE" ayuda={vista.ayuda} />
         <h3 className="act-instruccion" style={{ margin: 0, fontWeight: 900, fontSize: 26, lineHeight: 1.2 }}>{vista.instruccion}</h3>
         <p style={{ margin: 0, fontWeight: 700, fontSize: 15, color: 'var(--gris)' }}>
           {pideTipo ? 'Elige el tipo y toca la palabra con la lupa.' : 'Toca la palabra con la lupa para marcarla.'} Tócala otra vez para quitarla.

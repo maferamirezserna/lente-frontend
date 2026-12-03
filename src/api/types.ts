@@ -59,7 +59,10 @@ export interface ActividadVista {
   id: number; estudiante_id: number; estudiante: string; texto_id: number; titulo: string; cuerpo: string | null
   fuente: string | null; numero: number; estado: string; paso: Paso | string; grado: number | null; nivel_escolar: string
   instruccion: string; preguntas: PreguntaActividad[]; palabras_esperadas: number | null; iniciada_en: string
+  ayuda?: Ayuda | null
 }
+// Fase 6: «¿Qué es esto?» del paso (teoría de Van Dijk adaptada al grado).
+export interface Ayuda { titulo: string; que_es: string; preguntas: string[]; fuente: string }
 export interface EstadoMacro {
   estado_ia: string; analizando: boolean; mensaje: string | null; veredicto: string | null; faltantes: string | null
   explicacion: string | null; cita: string | null; idea_principal: string | null
