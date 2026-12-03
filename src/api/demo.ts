@@ -1,6 +1,6 @@
 // MODO DEMO (npm run demo): datos de ejemplo en el navegador para ver el diseño sin backend ni VPN.
 // No reemplaza a la API: las calificaciones reales las hace la base de datos.
-import type { ActividadVista, Alerta, CuentaEstudiante, Curso, Estudiante, EstadoMacro, Panel, ResultadoActividad, ResultadoCarga, TextoDetalle } from './types'
+import type { ActividadVista, Alerta, Ayuda, CuentaEstudiante, Curso, Estudiante, EstadoMacro, Panel, ResultadoActividad, ResultadoCarga, TextoDetalle } from './types'
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const iso = (d = 0) => new Date(Date.now() - d * 86400000).toISOString()
@@ -197,6 +197,28 @@ let alertas: Alerta[] = [
   { id: 2, estudiante_id: 3, estudiante: 'Isabela Torres', curso: '7.° A', motivo: 'Tres actividades seguidas con señales de poco ánimo.', atendida: false, nota_profesor: null, creada_en: iso(2), atendida_en: null, aviso: '' },
 ]
 
+// Fase 6: mismas ayudas que app/core/ayudas.py del backend (teoría de Van Dijk adaptada al grado).
+const AYUDAS_DEMO: Record<string, Record<string, Omit<Ayuda, 'fuente'>>> = {
+  media: {
+    macro: {"titulo": "Idea principal · macroestructura", "que_es": "La macroestructura corresponde al tema global o la idea principal del texto. Identificarla permite reconocer de qué trata realmente la noticia y cuál es el mensaje central que el medio desea comunicar.", "preguntas": ["¿Cuál es el tema principal de la noticia?", "¿Qué hecho busca comunicar el autor?", "¿Cuál considera que es la idea más importante del texto?"]},
+    super: {"titulo": "Organización · superestructura", "que_es": "La superestructura es la organización del discurso. Las noticias siguen una estructura en la que algunos hechos ocupan posiciones privilegiadas, mientras otros aparecen al final o incluso desaparecen del relato. Esta organización no es casual: influye en la forma como el lector interpreta la información.", "preguntas": ["¿Cómo está organizada la información?", "¿Qué información aparece primero y cuál después?", "¿Qué hechos reciben mayor importancia?", "¿Existe información que parece quedar incompleta o poco desarrollada?"]},
+    micro: {"titulo": "Lenguaje · microestructura", "que_es": "Las microestructuras corresponden a las elecciones lingüísticas del autor. La selección de determinadas palabras, expresiones, adjetivos o verbos puede influir en la percepción que el lector construye sobre personas, acontecimientos o grupos sociales. Un mismo hecho puede describirse de formas diferentes dependiendo de la intención comunicativa del medio.", "preguntas": ["¿Qué palabras utiliza el autor para describir a los protagonistas?", "¿El lenguaje empleado parece neutral o busca generar una emoción específica?", "¿Existen expresiones que favorecen o perjudican a algún actor de la noticia?"]},
+  },
+  secundaria: {
+    macro: {"titulo": "Idea principal", "que_es": "La idea principal es el tema central del texto. Encontrarla te ayuda a reconocer de qué trata realmente la noticia y cuál es el mensaje que el medio quiere comunicar.", "preguntas": ["¿Cuál es el tema principal de la noticia?", "¿Qué hecho quiere comunicar el autor?", "¿Cuál crees que es la idea más importante del texto?"]},
+    super: {"titulo": "Organización", "que_es": "Las noticias tienen un orden. Algunos hechos aparecen en los lugares más importantes y otros quedan al final o desaparecen del relato. Ese orden no es casual: cambia la forma en que el lector entiende la información.", "preguntas": ["¿Cómo está organizada la información?", "¿Qué aparece primero y qué aparece después?", "¿Qué hechos reciben más importancia?", "¿Hay información que parece incompleta o poco desarrollada?"]},
+    micro: {"titulo": "Lenguaje", "que_es": "El autor elige sus palabras: adjetivos, verbos y expresiones. Esas palabras pueden cambiar lo que el lector piensa de las personas, de los hechos o de los grupos. Un mismo hecho se puede contar de formas diferentes según la intención del medio.", "preguntas": ["¿Qué palabras usa el autor para describir a los protagonistas?", "¿El lenguaje parece neutral o busca que sientas una emoción?", "¿Hay expresiones que favorecen o perjudican a alguien de la noticia?"]},
+  },
+  primaria: {
+    macro: {"titulo": "¿De qué trata?", "que_es": "Toda noticia tiene una idea principal: lo más importante que quiere contar. Encontrarla te ayuda a saber de qué trata de verdad la noticia.", "preguntas": ["¿De qué trata la noticia?", "¿Qué hecho nos quiere contar el autor?", "¿Qué es lo más importante del texto?"]},
+    super: {"titulo": "¿Cómo está armada?", "que_es": "En una noticia, algunos hechos se cuentan primero y parecen más importantes. Otros quedan al final o no aparecen. Ese orden cambia lo que entendemos.", "preguntas": ["¿Qué se cuenta primero y qué se cuenta después?", "¿Qué hechos parecen más importantes?", "¿Falta algo por contar?"]},
+    micro: {"titulo": "Las palabras que se eligen", "que_es": "El autor escoge sus palabras. Algunas palabras pueden hacer que pensemos bien o mal de una persona o de un hecho. Lo mismo se puede contar con palabras diferentes.", "preguntas": ["¿Qué palabras usa el autor para hablar de las personas de la noticia?", "¿Esas palabras quieren hacerte sentir algo?", "¿Hay palabras que hacen ver bien o mal a alguien?"]},
+  },
+}
+const ayudaDemo = (nivel: string, paso: string): Ayuda | null => {
+  const a = (AYUDAS_DEMO[nivel] || AYUDAS_DEMO.media)[paso]
+  return a ? { ...a, fuente: "Teoría del análisis del discurso de Teun A. van Dijk, vista en clase." } : null
+}
 interface ActDemo { vista: ActividadVista; macro?: { texto: string; en: number }; super?: Record<number, number>; marcas?: { texto: string; inicio: number; fin: number; tipo_palabra?: string | null }[]; resultado?: ResultadoActividad }
 const actividades = new Map<number, ActDemo>()
 let sigAct = 100
@@ -209,7 +231,7 @@ function nuevaActividad(estudiante_id: number, texto_id: number): ActividadVista
     id, estudiante_id, estudiante: e.nombre, texto_id, titulo: t.titulo, cuerpo: t.cuerpo, fuente: t.fuente, numero: 1,
     estado: 'en_curso', paso: 'macro', grado: e.grado, nivel_escolar: e.nivel_escolar,
     instruccion: e.nivel_escolar === 'primaria' ? '¿De qué trata la noticia? Cuéntalo con tus palabras.' : 'Escribe con tus palabras la idea principal de la noticia.',
-    preguntas: [], palabras_esperadas: null, iniciada_en: iso(),
+    preguntas: [], palabras_esperadas: null, iniciada_en: iso(), ayuda: ayudaDemo(e.nivel_escolar, 'macro'),
   }
   actividades.set(id, { vista })
   return vista
@@ -218,6 +240,7 @@ function nuevaActividad(estudiante_id: number, texto_id: number): ActividadVista
 function vistaPaso(a: ActDemo): ActividadVista {
   const t = textos.find((x) => x.id === a.vista.texto_id)!
   const v = { ...a.vista }
+  v.ayuda = ayudaDemo(v.nivel_escolar, v.paso)
   if (v.paso === 'super') {
     v.instruccion = 'Responde cómo está organizada la noticia.'
     v.preguntas = t.preguntas.map(({ correcta: _c, ...p }) => p)
