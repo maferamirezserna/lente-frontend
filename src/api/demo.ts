@@ -405,6 +405,7 @@ const rutas: Ruta[] = [
     return undefined
   }],
   ['DELETE', /^\/textos\/(\d+)$/, (m) => { const t = textos.find((x) => x.id === +m[1])!; t.estado = 'archivado'; for (const s of Object.values(activosEnCurso)) s.delete(t.id); return t }],
+  ['PATCH', /^\/textos\/(\d+)$/, (m, b) => { const t = textos.find((x) => x.id === +m[1])!; if (b.titulo) t.titulo = b.titulo; return t }],
   ['PATCH', /^\/textos\/(\d+)\/paquete$/, (m, b) => { const t = textos.find((x) => x.id === +m[1])!; Object.assign(t, b); return t }],
   ['POST', /^\/textos\/(\d+)\/aprobar$/, (m) => { const t = textos.find((x) => x.id === +m[1])!; t.estado = 'aprobado'; t.aprobado_en = iso(); return t }],
   ['POST', /^\/textos\/(\d+)\/preparar$/, (m) => { const t = textos.find((x) => x.id === +m[1])!; t.estado = 'preparando'; return t }],

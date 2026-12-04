@@ -68,7 +68,56 @@ function useActivosPorTexto(cursos: Curso[] | null, version: number) {
   return mapa
 }
 
-const botonTarjeta = { minHeight: 48, borderRadius: 14, fontSize: 14, letterSpacing: 0.5, width: '100%' } as const
+function Lapiz() {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2F5BEA" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" /></svg>
+}
+
+const botonLapiz = { width: 32, height: 32, borderRadius: 10, border: '2px solid var(--borde)', background: '#FFFFFF', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 } as const
+
+// Título de la noticia con un lápiz para corregirlo (PATCH /textos/{id}). Se puede en cualquier
+// estado: el cuerpo de la noticia no cambia y los estudiantes verán el título nuevo.
+export function TituloEditable({ texto, children, alGuardar }: { texto: { id: number; titulo: string }; children: ReactNode; alGuardar: (titulo: string) => void }) {
+  const [editando, setEditando] = useState(false)
+  const [valor, setValor] = useState(texto.titulo)
+  const [enviando, setEnviando] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const nuevo = valor.trim()
+
+  async function guardar(e: FormEvent) {
+    e.preventDefault()
+    if (!nuevo) { setError(new Error('Escribe el título de la noticia.')); return }
+    if (nuevo === texto.titulo) { setEditando(false); return }
+    setEnviando(true)
+    setError(null)
+    try {
+      await api.patch(`/textos/${texto.id}`, { titulo: nuevo })
+      setEditando(false)
+      alGuardar(nuevo)
+    } catch (err) { setError(err) } finally { setEnviando(false) }
+  }
+
+  if (!editando) return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+      <div style={{ flexGrow: 1, minWidth: 0 }}>{children}</div>
+      <button type="button" aria-label={`Editar el título de ${texto.titulo}`} title="Editar el título" style={botonLapiz}
+        onClick={() => { setValor(texto.titulo); setError(null); setEditando(true) }}><Lapiz /></button>
+    </div>
+  )
+  return (
+    <form onSubmit={guardar} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <label className="etiqueta" htmlFor={`titulo-${texto.id}`}>Título de la noticia</label>
+      <input id={`titulo-${texto.id}`} className="campo" autoFocus required maxLength={250} value={valor}
+        onChange={(e) => setValor(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setEditando(false) }} />
+      <ErrorCaja error={error} />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="btn btn-sec btn-peq" disabled={enviando} onClick={() => setEditando(false)}>Cancelar</button>
+        <button type="submit" className="btn btn-peq" disabled={enviando || !nuevo}>{enviando ? 'Guardando…' : 'GUARDAR'}</button>
+      </div>
+    </form>
+  )
+}
+
+const botonTarjeta ={ minHeight: 48, borderRadius: 14, fontSize: 14, letterSpacing: 0.5, width: '100%' } as const
 
 function ActivarEnCurso({ texto, cursos, activos, alCambiar }: { texto: TextoResumen; cursos: Curso[]; activos: string[]; alCambiar: () => void }) {
   const [abierto, setAbierto] = useState(false)
@@ -159,7 +208,9 @@ function Tarjeta({ t, i, activos, cursos, alCambiar }: { t: TextoResumen; i: num
         <TipoIcono tipo={t.tipo} />
         <Estado e={t.estado} />
       </div>
-      <Link to={`/textos/${t.id}`} style={{ fontWeight: 900, fontSize: 19, lineHeight: 1.25, color: 'var(--tinta)', textDecoration: 'none' }}>{t.titulo}</Link>
+      <TituloEditable texto={t} alGuardar={alCambiar}>
+        <Link to={`/textos/${t.id}`} style={{ fontWeight: 900, fontSize: 19, lineHeight: 1.25, color: 'var(--tinta)', textDecoration: 'none', overflowWrap: 'anywhere' }}>{t.titulo}</Link>
+      </TituloEditable>
       <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--gris-claro)' }}>{t.fuente || 'Sin fuente'} · {fecha(t.creado_en)} · {detalle}</span>
       <ErrorCaja error={error} />
       <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
