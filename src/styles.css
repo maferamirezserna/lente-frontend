@@ -57,6 +57,14 @@ button { font-family: inherit; }
 /* Modo aula: el texto no se selecciona (los campos donde se escribe sí) y no se imprime */
 .modo-aula { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .modo-aula textarea, .modo-aula input { -webkit-user-select: text; user-select: text; }
+/* Disuadir capturas: marca de agua con quién y cuándo, y cortina cuando el estudiante sale de LENTE */
+.marca-agua { position: fixed; inset: 0; z-index: 30; pointer-events: none; background-repeat: repeat; }
+.cortina-aula {
+  position: fixed; inset: 0; z-index: 60; cursor: pointer; padding: 24px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: #10193D; color: #FFFFFF;
+}
+.fuera-de-lente > :not(.cortina-aula) { filter: blur(14px); }
 @media print {
   .modo-aula { display: none !important; }
   body:has(.modo-aula)::after { content: 'La actividad de LENTE no se puede imprimir.'; display: block; padding: 40px; font: 700 20px sans-serif; }

@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Pregunta, TextoDetalle, TipoPalabra } from '../api/types'
 import { Cargando, ErrorCaja, Pagina, TIPO_PALABRA, Volver, useDatos } from '../components/ui'
-import { Estado } from './Textos'
+import { Estado, TituloEditable } from './Textos'
 
 // Revisar lo que propuso la IA, según docs/diseno/mockups/Mock-Revision.html.
 
@@ -190,7 +190,9 @@ export default function Revision() {
       <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-start', paddingBottom: editable || d.estado === 'aprobado' ? 90 : 0 }}>
         <section aria-label="Noticia" className="card" style={{ flex: '1 1 420px', minWidth: 0, borderRadius: 22, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <span className="kicker" style={{ letterSpacing: 1 }}>LA NOTICIA{d.fuente ? ` · ${d.fuente.toUpperCase()}` : ''}</span>
-          <h2 style={{ margin: 0, fontWeight: 900, fontSize: 22, lineHeight: 1.2 }}>{d.titulo}</h2>
+          <TituloEditable texto={d} alGuardar={() => { setAviso('Título guardado.'); t.recargar() }}>
+            <h2 style={{ margin: 0, fontWeight: 900, fontSize: 22, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{d.titulo}</h2>
+          </TituloEditable>
           <p className="lectura" style={{ margin: 0, fontSize: 17, lineHeight: 1.9, whiteSpace: 'pre-wrap' }}>
             {trozos.map((x, i) => x.tipo ? <mark key={i} style={{ background: TIPO_PALABRA[x.tipo]?.fondo || 'var(--celeste-suave)', color: '#111111', fontWeight: 800, borderRadius: 6, padding: '1px 5px' }}>{x.t}</mark> : <span key={i}>{x.t}</span>)}
           </p>

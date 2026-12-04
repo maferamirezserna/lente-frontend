@@ -27,8 +27,13 @@ function nombreCorto(n: string) {
 // Modo aula protegido: dentro de la actividad no se puede copiar, cortar, pegar, arrastrar,
 // abrir el menú del clic derecho ni imprimir. Así el estudiante escribe con sus palabras y la
 // noticia no se saca de LENTE con un copiar y pegar.
-// Las capturas de pantalla NO se pueden impedir desde una página web (las toma el sistema
-// operativo o el celular); solo se avisa cuando se pulsa la tecla Impr Pant.
+// Las capturas de pantalla NO se pueden impedir desde una página web, ni en Android ni en iOS
+// ni en el computador (las toma el sistema operativo). Por eso se disuade:
+// - una marca de agua con el nombre corto del estudiante, la actividad y la hora, para que
+//   cualquier captura muestre de quién es (MarcaDeAgua);
+// - la noticia se oculta cuando el estudiante sale de LENTE: cambia de aplicación o de pestaña,
+//   abre otra ventana o la herramienta de recortes (useOcultarAlSalir);
+// - al pulsar Impr Pant se avisa y se intenta vaciar el portapapeles.
 const TECLAS_BLOQUEADAS = new Set(['c', 'x', 'v', 'a', 'p', 's', 'u'])
 
 function useProteccionAula(avisar: (m: string) => void) {
@@ -71,6 +76,43 @@ function useProteccionAula(avisar: (m: string) => void) {
   }, [avisar])
 }
 
+// true mientras el estudiante está fuera de LENTE (otra aplicación, otra pestaña u otra ventana).
+function useOcultarAlSalir() {
+  const [fuera, setFuera] = useState(() => document.visibilityState === 'hidden')
+  useEffect(() => {
+    const salir = () => setFuera(true)
+    const volver = () => { if (document.visibilityState === 'visible') setFuera(false) }
+    const visibilidad = () => (document.visibilityState === 'hidden' ? salir() : volver())
+    window.addEventListener('blur', salir)
+    window.addEventListener('focus', volver)
+    window.addEventListener('pagehide', salir)
+    document.addEventListener('visibilitychange', visibilidad)
+    return () => {
+      window.removeEventListener('blur', salir)
+      window.removeEventListener('focus', volver)
+      window.removeEventListener('pagehide', salir)
+      document.removeEventListener('visibilitychange', visibilidad)
+    }
+  }, [])
+  // Tocar la cortina también la quita (por si el navegador no avisa que se volvió).
+  return { fuera, volver: () => setFuera(false) }
+}
+
+const xml = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+// Marca de agua sobre toda la actividad: no se puede seleccionar ni tapa los clics.
+function MarcaDeAgua({ texto }: { texto: string }) {
+  const fondo = useMemo(() => {
+    const t = (x: number, y: number) => `<text x="${x}" y="${y}" text-anchor="middle" transform="rotate(-20 ${x} ${y})">${xml(texto)}</text>`
+    // Ladrillos: una copia en el centro y otra partida entre los bordes, para que se vea también en celulares.
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="380" height="220">`
+      + `<g fill="#10193D" fill-opacity="0.09" font-family="Nunito, Arial, sans-serif" font-size="15" font-weight="800">`
+      + `${t(190, 60)}${t(0, 162)}${t(380, 162)}</g></svg>`
+    return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`
+  }, [texto])
+  return <div aria-hidden="true" className="marca-agua" style={{ backgroundImage: fondo }} />
+}
+
 export default function Actividad() {
   const { id } = useParams()
   const nav = useNavigate()
@@ -82,6 +124,8 @@ export default function Actividad() {
   const [avisoAula, setAvisoAula] = useState<string | null>(null)
   const avisar = useCallback((m: string) => setAvisoAula(m), [])
   useProteccionAula(avisar)
+  const { fuera, volver: volverALente } = useOcultarAlSalir()
+  const [hora] = useState(() => new Date().toLocaleString('es-CO', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }))
   useEffect(() => {
     if (!avisoAula) return
     const x = setTimeout(() => setAvisoAula(null), 2800)
@@ -122,7 +166,15 @@ export default function Actividad() {
   const hechos = PASOS.map((_, i) => idx > i || (idx === i && revisado))
 
   return (
-    <div className="modo-aula" style={{ minHeight: '100vh', background: '#FFFFFF', display: 'flex', flexDirection: 'column' }}>
+    <div className={`modo-aula${fuera ? ' fuera-de-lente' : ''}`} style={{ minHeight: '100vh', background: '#FFFFFF', display: 'flex', flexDirection: 'column' }}>
+      <MarcaDeAgua texto={`LENTE · ${nombreCorto(vista.estudiante)} · #${vista.id} · ${hora}`} />
+      {fuera && (
+        <div role="alert" className="cortina-aula" onClick={volverALente}>
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-2.4 3.4M6.6 6.6A13 13 0 0 0 2 12c1 2.5 5 7 10 7a10 10 0 0 0 4.4-1" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
+          <strong style={{ fontSize: 22 }}>La noticia está oculta</strong>
+          <span style={{ fontSize: 16, fontWeight: 700, maxWidth: 360 }}>Saliste de LENTE. Toca aquí para volver a tu actividad.</span>
+        </div>
+      )}
       {avisoAula && (
         <div role="status" className="aparecer" style={{ position: 'fixed', left: '50%', top: 84, transform: 'translateX(-50%)', zIndex: 50, width: 'min(460px, calc(100% - 32px))', boxSizing: 'border-box', padding: '14px 18px', borderRadius: 16, background: '#10193D', color: '#FFFFFF', fontWeight: 800, fontSize: 16, textAlign: 'center' }}>
           {avisoAula}
