@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import type { Estudiante, Historial, Progreso as ProgresoT } from '../api/types'
 import ExportarResultados from '../components/ExportarResultados'
 import { AZULES, Avatar, Barra, Cargando, ErrorCaja, Pagina, Volver, pct, useDatos } from '../components/ui'
+import { RespuestasMomentos } from '../components/RespuestasMomentos'
 
 // Progreso individual de un estudiante: GET /estudiantes/{id}/progreso y GET /estudiantes/{id}/historial.
 // Todos los números vienen de la API; aquí solo se muestran.
@@ -195,6 +196,7 @@ export default function Progreso() {
             </div>
           </section>
 
+          <RespuestasMomentos estudianteId={id} />
           <HistorialRespuestas id={id} />
         </>
       )}

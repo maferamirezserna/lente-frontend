@@ -15,6 +15,8 @@ import Admin from './pages/Admin'
 import Progreso from './pages/Progreso'
 import MisActividades from './pages/MisActividades'
 import MomentoParte from './pages/MomentoParte'
+import MomentosCurso from './pages/MomentosCurso'
+import EditorMomentos from './pages/EditorMomentos'
 
 // Sin `rol`, cualquier sesión entra. Con `rol` (uno o varios), quien tenga otro rol vuelve a su inicio.
 // El administrador que eligió un profesor (modo supervisión) también entra a las pantallas del profesor.
@@ -44,6 +46,8 @@ function App() {
       <Route path="/cursos" element={<Profe><Cursos /></Profe>} />
       <Route path="/cursos/:id" element={<Profe><Estudiantes /></Profe>} />
       <Route path="/cursos/:id/panel" element={<Profe><Panel /></Profe>} />
+      <Route path="/cursos/:id/momentos" element={<Profe><MomentosCurso /></Profe>} />
+      <Route path="/momentos" element={<Profe><EditorMomentos /></Profe>} />
       <Route path="/estudiantes/:id" element={<Profe><Progreso /></Profe>} />
       <Route path="/textos" element={<Profe><Textos /></Profe>} />
       <Route path="/textos/:id" element={<Profe><Revision /></Profe>} />

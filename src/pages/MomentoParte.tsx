@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { api, ApiError } from '../api/client'
+import { api } from '../api/client'
 import type { MiMomento, MiParte, MiRespuesta } from '../api/types'
 import { useSesion } from '../auth'
 import { Ejercicio } from '../components/Ejercicios'
@@ -76,7 +76,7 @@ export default function MomentoParte() {
       else nav('/mis-actividades', { state: { aviso: `¡Terminaste el Momento ${p.momento}!` } })
     } catch (e) {
       // 409: el servidor explica qué falta (tiempo o ejercicios). Se recarga para sincronizar.
-      if (e instanceof ApiError && e.status === 409) { setAviso(e.message); cargar() } else setError(e)
+      if ((e as { status?: number }).status === 409) { setAviso((e as Error).message); cargar() } else setError(e)
     } finally { setContinuando(false) }
   }
 

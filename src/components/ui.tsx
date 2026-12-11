@@ -95,11 +95,13 @@ export function BarraSuperior() {
             <NavLink to="/admin" style={tab}>Administración</NavLink>
             {supervisado && <NavLink to="/cursos" style={tab}>Cursos</NavLink>}
             {supervisado && <NavLink to="/textos" style={tab}>Biblioteca de textos</NavLink>}
+            {supervisado && <NavLink to="/momentos" style={tab}>Momentos</NavLink>}
           </>
         ) : (
           <>
             <NavLink to="/cursos" style={tab}>Mis cursos</NavLink>
             <NavLink to="/textos" style={tab}>Biblioteca de textos</NavLink>
+            <NavLink to="/momentos" end style={tab}>Momentos</NavLink>
           </>
         )}
       </nav>
@@ -134,7 +136,7 @@ export function Volver({ porDefecto = '/cursos', texto = 'Volver', a }: { porDef
 }
 
 // Pestañas dentro de un curso (Estudiantes · Textos activos · Panel del curso).
-export function PestanasCurso({ id, actual }: { id: string | number; actual: 'estudiantes' | 'panel' }) {
+export function PestanasCurso({ id, actual }: { id: string | number; actual: 'estudiantes' | 'panel' | 'momentos' }) {
   const estilo = (activa: boolean) => ({
     padding: '10px 16px', borderRadius: 12, textDecoration: 'none', fontWeight: activa ? 900 : 800, fontSize: 15,
     ...(activa
@@ -146,6 +148,7 @@ export function PestanasCurso({ id, actual }: { id: string | number; actual: 'es
       <Link to={`/cursos/${id}`} aria-current={actual === 'estudiantes' ? 'page' : undefined} style={estilo(actual === 'estudiantes')}>Estudiantes</Link>
       <Link to="/textos" style={estilo(false)}>Textos activos</Link>
       <Link to={`/cursos/${id}/panel`} aria-current={actual === 'panel' ? 'page' : undefined} style={estilo(actual === 'panel')}>Panel del curso</Link>
+      <Link to={`/cursos/${id}/momentos`} aria-current={actual === 'momentos' ? 'page' : undefined} style={estilo(actual === 'momentos')}>Momentos</Link>
     </nav>
   )
 }
