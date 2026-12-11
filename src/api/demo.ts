@@ -1,6 +1,7 @@
 // MODO DEMO (npm run demo): datos de ejemplo en el navegador para ver el diseño sin backend ni VPN.
 // No reemplaza a la API: las calificaciones reales las hace la base de datos.
 import type { ActividadVista, Alerta, Ayuda, CuentaEstudiante, Curso, Estudiante, EstadoMacro, Panel, ResultadoActividad, ResultadoCarga, TextoDetalle } from './types'
+import { rutasMomentos } from './demoMomentos'
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const iso = (d = 0) => new Date(Date.now() - d * 86400000).toISOString()
@@ -284,6 +285,8 @@ function terminar(a: ActDemo): ResultadoActividad {
 
 type Ruta = [string, RegExp, (m: RegExpMatchArray, body: any) => unknown]
 const rutas: Ruta[] = [
+  // Los 3 momentos (migración 006): van primero para que /estudiantes/yo/... no choque con otras rutas
+  ...rutasMomentos(() => estudiantes, (id) => estudiantes.find((e) => e.id === id)?.curso_id ?? 1),
   ['POST', /^\/auth\/login$/, (_m, b) => {
     const admin = b?.usuario === 'admin'
     const rol = admin ? 'administrador' : b?.usuario === 'estudiante' ? 'estudiante' : 'profesor'

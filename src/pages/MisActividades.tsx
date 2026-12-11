@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
-import type { ActividadVista, MiActividad, MiPerfil } from '../api/types'
+import type { ActividadVista, MiActividad, MiMomento, MiParteResumen, MiPerfil } from '../api/types'
 import { Cargando, ErrorCaja, Pagina, pct, tipoTexto, useDatos } from '../components/ui'
 
 // Inicio del estudiante con su propia cuenta: sus actividades, en el orden que fijó el
@@ -58,10 +58,49 @@ function Tarjeta({ a, n, onAbrir, abriendo }: { a: MiActividad; n: number; onAbr
   )
 }
 
+const ESTADO_PARTE: Record<MiParteResumen['estado'], { texto: string; fondo: string; tinta: string }> = {
+  bloqueada: { texto: 'Bloqueada', fondo: '#F3F4F6', tinta: 'var(--gris-claro)' },
+  disponible: { texto: 'Por hacer', fondo: 'var(--hielo)', tinta: 'var(--cobalto-borde)' },
+  en_curso: { texto: 'Empezada', fondo: '#FFF4E5', tinta: '#8A4B00' },
+  completada: { texto: 'Terminada', fondo: 'var(--ok-fondo)', tinta: 'var(--ok-texto)' },
+}
+
+// Momentos 1 (teoría) y 2 (práctica): sus partes se hacen en orden, con tiempo mínimo.
+function TarjetaMomento({ m, onAbrir }: { m: MiMomento; onAbrir: (parteId: number) => void }) {
+  const siguiente = m.partes.find((x) => x.estado === 'en_curso' || x.estado === 'disponible')
+  return (
+    <article className="card aparecer" style={{ borderRadius: 22, padding: 20, display: 'flex', flexDirection: 'column', gap: 12, borderColor: m.completado ? 'var(--ok)' : undefined }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <span className="kicker">Momento {m.numero}</span>
+        {m.completado && <span className="chip" style={{ background: 'var(--ok-fondo)', color: 'var(--ok-texto)' }}>Terminado</span>}
+      </div>
+      <h2 style={{ margin: 0, fontWeight: 900, fontSize: 21, lineHeight: 1.25 }}>{m.titulo}</h2>
+      {m.descripcion && <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--gris)' }}>{m.descripcion}</span>}
+      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {m.partes.map((x) => {
+          const e = ESTADO_PARTE[x.estado]
+          return (
+            <li key={x.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 12, background: '#F8FAFC' }}>
+              <span style={{ width: 26, height: 26, borderRadius: 8, background: x.estado === 'completada' ? 'var(--ok)' : 'var(--cobalto)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 13, flexShrink: 0 }}>{x.estado === 'completada' ? '✓' : x.orden}</span>
+              <span style={{ flexGrow: 1, fontWeight: 800, fontSize: 14 }}>{x.titulo}{x.minutos_minimos ? <span style={{ fontWeight: 700, color: 'var(--gris-claro)' }}> · {x.minutos_minimos} min</span> : null}</span>
+              <span style={{ padding: '3px 10px', borderRadius: 999, background: e.fondo, color: e.tinta, fontWeight: 900, fontSize: 12 }}>{e.texto}</span>
+            </li>
+          )
+        })}
+      </ol>
+      {siguiente
+        ? <button type="button" className="btn" onClick={() => onAbrir(siguiente.id)} style={{ width: '100%', minHeight: 54, fontSize: 16 }}>{siguiente.estado === 'en_curso' ? 'CONTINUAR' : siguiente.orden === 1 ? 'EMPEZAR' : 'SEGUIR CON LA PARTE ' + siguiente.orden}</button>
+        : m.partes.length > 0 && <button type="button" className="btn btn-sec" onClick={() => onAbrir(m.partes[m.partes.length - 1].id)} style={{ width: '100%', minHeight: 54, fontSize: 16 }}>VER MIS RESPUESTAS</button>}
+    </article>
+  )
+}
+
 export default function MisActividades() {
   const nav = useNavigate()
   const perfil = useDatos(() => api.get<MiPerfil>('/estudiantes/yo'))
   const lista = useDatos(() => api.get<MiActividad[]>('/estudiantes/yo/actividades'))
+  const momentos = useDatos(() => api.get<MiMomento[]>('/estudiantes/yo/momentos'))
+  const aviso = (useLocation().state as { aviso?: string } | null)?.aviso
   const [abriendo, setAbriendo] = useState<number | null>(null)
   const [error, setError] = useState<unknown>(null)
 
@@ -83,6 +122,9 @@ export default function MisActividades() {
 
   const p = perfil.datos
   const actividades = lista.datos || []
+  const teoriaYPractica = (momentos.datos || []).filter((m) => m.numero !== 3)
+  // Sin la lista de momentos (por ejemplo, un backend sin la migración 006) se muestra lo de siempre
+  const conMomento3 = !momentos.datos || momentos.datos.some((m) => m.numero === 3)
   const hechas = actividades.filter((a) => a.estado === 'terminada').length
   const primerNombre = p?.nombre.split(/\s+/)[0]
 
@@ -102,15 +144,29 @@ export default function MisActividades() {
         )}
       </div>
 
+      {aviso && <div role="status" className="aviso aparecer" style={{ fontSize: 16, background: 'var(--ok-fondo)', color: 'var(--ok-texto)' }}>{aviso}</div>}
       <ErrorCaja error={error || perfil.error || lista.error} />
-      {lista.cargando && <Cargando texto="Cargando tus actividades" />}
-      {lista.datos && actividades.length === 0 && (
-        <div className="aviso aviso-info" style={{ fontSize: 16 }}>Tu profesor aún no ha activado actividades para tu curso. Cuando lo haga, aparecerán aquí.</div>
+      {(lista.cargando || momentos.cargando) && <Cargando texto="Cargando tus actividades" />}
+
+      {teoriaYPractica.length > 0 && (
+        <section aria-label="Momentos" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: 18 }}>
+          {teoriaYPractica.map((m) => <TarjetaMomento key={m.numero} m={m} onAbrir={(id) => nav(`/momentos/partes/${id}`)} />)}
+        </section>
       )}
 
-      <section aria-label="Mis actividades" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 18 }}>
-        {actividades.map((a, n) => <Tarjeta key={a.texto_id} a={a} n={n} onAbrir={abrir} abriendo={abriendo === a.texto_id} />)}
-      </section>
+      {conMomento3 ? (
+        <>
+          {teoriaYPractica.length > 0 && <h2 style={{ margin: '8px 0 0', fontWeight: 900, fontSize: 22 }}>Momento 3 · Análisis de la noticia real</h2>}
+          {lista.datos && actividades.length === 0 && (
+            <div className="aviso aviso-info" style={{ fontSize: 16 }}>Tu profesor aún no ha activado actividades para tu curso. Cuando lo haga, aparecerán aquí.</div>
+          )}
+          <section aria-label="Mis actividades" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 18 }}>
+            {actividades.map((a, n) => <Tarjeta key={a.texto_id} a={a} n={n} onAbrir={abrir} abriendo={abriendo === a.texto_id} />)}
+          </section>
+        </>
+      ) : momentos.datos && teoriaYPractica.length === 0 && (
+        <div className="aviso aviso-info" style={{ fontSize: 16 }}>Tu profesor todavía no ha abierto los momentos de tu curso. Cuando lo haga, aparecerán aquí.</div>
+      )}
     </Pagina>
   )
 }
