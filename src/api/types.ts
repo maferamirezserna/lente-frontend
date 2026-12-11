@@ -110,3 +110,52 @@ export interface Alerta {
   id: number; estudiante_id: number; estudiante: string; curso: string; motivo: string; atendida: boolean
   nota_profesor: string | null; creada_en: string; atendida_en: string | null; aviso: string
 }
+
+// Los 3 momentos (backend: app/schemas/momentos.py; migración 006)
+export type TipoEjercicio = 'lectura' | 'seleccion_unica' | 'seleccion_multiple' | 'ordenar' | 'relacionar'
+  | 'completar_tabla' | 'abierta_corta' | 'abierta_ia'
+export type NivelIA = 'logrado' | 'en_proceso' | 'por_mejorar'
+// datos (lo que ve el estudiante), clave (vacía = PENDIENTE) y contenido (lo que responde), según el tipo
+export interface DatosEjercicio {
+  texto?: string
+  opciones?: string[]
+  items?: string[]
+  izquierda?: string[]; derecha?: string[]; titulo_izquierda?: string; titulo_derecha?: string
+  columnas?: string[]; filas?: (string | null)[][]
+}
+export type ContenidoRespuesta = { opcion?: number; opciones?: number[]; orden?: number[]; pares?: number[]; celdas?: string[][]; texto?: string }
+export interface ClaveEjercicio { opcion?: number; opciones?: number[]; orden?: number[]; pares?: number[]; celdas?: (string[] | null)[][] }
+
+export interface EjercicioDocente {
+  id: number; parte_id: number; orden: number; tipo: TipoEjercicio; enunciado: string; datos: DatosEjercicio
+  clave: ClaveEjercicio | null; clave_pendiente: boolean; retroalimentacion: string | null; criterios_ia: string | null
+  max_intentos: number; respuestas: number
+}
+export interface ParteDocente { id: number; momento_id: number; orden: number; titulo: string; contenido: string; minutos_minimos: number | null; ejercicios: EjercicioDocente[] }
+export interface MomentoDocente { id: number; numero: number; titulo: string; descripcion: string | null; partes: ParteDocente[]; claves_pendientes: number }
+export interface MomentoDelCurso { numero: number; titulo: string; habilitado: boolean; tiene_contenido: boolean; partes: number }
+export interface AvanceParte {
+  parte_id: number; momento: number; orden: number; titulo: string; estado: 'sin_empezar' | 'en_curso' | 'completada'
+  iniciada_en: string | null; completada_en: string | null; minutos: number | null
+  ejercicios: number; respondidos: number; correctas: number; calificables: number
+}
+export interface SeguimientoEstudiante { estudiante_id: number; nombre: string; partes: AvanceParte[] }
+export interface RespuestaDocente {
+  id: number; ejercicio_id: number; momento: number; parte: number; parte_titulo: string; tipo: TipoEjercicio; enunciado: string
+  intento: number; contenido: ContenidoRespuesta; es_correcta: boolean | null; puntaje: number | null; segundos: number | null
+  corregida_por_docente: boolean; estado_ia: string | null; nivel_ia: NivelIA | null; fortalezas_ia: string | null
+  aspectos_ia: string | null; pregunta_guia_ia: string | null; recibida_en: string
+}
+
+export interface MiParteResumen { id: number; orden: number; titulo: string; minutos_minimos: number | null; estado: 'bloqueada' | 'disponible' | 'en_curso' | 'completada' }
+export interface MiMomento { numero: number; titulo: string; descripcion: string | null; partes: MiParteResumen[]; completado: boolean }
+export interface MiRespuesta {
+  id: number; intento: number; contenido: ContenidoRespuesta; es_correcta: boolean | null; retroalimentacion: string | null
+  estado_ia: string | null; nivel_ia: NivelIA | null; fortalezas_ia: string | null; aspectos_ia: string | null; pregunta_guia_ia: string | null
+}
+export interface EjercicioEstudiante { id: number; orden: number; tipo: TipoEjercicio; enunciado: string; datos: DatosEjercicio; max_intentos: number; intentos: number; ultima: MiRespuesta | null }
+export interface MiParte {
+  id: number; momento: number; orden: number; titulo: string; contenido: string; minutos_minimos: number | null
+  iniciada_en: string; completada_en: string | null; ahora: string; segundos_restantes: number; faltan: number
+  puede_continuar: boolean; siguiente_parte_id: number | null; ejercicios: EjercicioEstudiante[]
+}
