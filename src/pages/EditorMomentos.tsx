@@ -17,6 +17,10 @@ const CALIFICABLES: TipoEjercicio[] = ['seleccion_unica', 'seleccion_multiple', 
 const LETRAS = 'ABCDEFGHIJ'
 const lineas = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean)
 
+// ¿La clave ya dice cuál es la respuesta correcta? (ordenar y relacionar quedan vacíos mientras falte elegir)
+const claveCompleta = (c: ClaveEjercicio | null) => !!c && (!!c.opcion || !!c.opciones?.length || !!c.orden?.length || !!c.pares?.length
+  || !!c.celdas?.some((f) => f.some((k) => !!k?.length)))
+
 function Campo({ etiqueta, children, ayuda }: { etiqueta: string; children: ReactNode; ayuda?: string }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -171,9 +175,14 @@ function EditorEjercicio({ ej, n, total, onGuardado, onMover, onBorrar }: { ej: 
   const [error, setError] = useState<unknown>(null)
   const [ok, setOk] = useState(false)
   const calificable = CALIFICABLES.includes(ej.tipo)
-  const cambiar = (datos: DatosEjercicio, clave: ClaveEjercicio | null) => { setF((x) => ({ ...x, datos, clave })); setOk(false) }
+  // Al marcar la respuesta correcta, «Clave PENDIENTE» se quita sola; si la clave queda incompleta, vuelve
+  const cambiar = (datos: DatosEjercicio, clave: ClaveEjercicio | null) => { setF((x) => ({ ...x, datos, clave })); setPendiente(!claveCompleta(clave)); setOk(false) }
 
   async function guardar() {
+    if (calificable && !pendiente && !claveCompleta(f.clave)) {
+      setError(new Error('Falta marcar la respuesta correcta. Márcala, o deja el ejercicio como «Clave PENDIENTE».'))
+      return
+    }
     setOcupado(true); setError(null); setOk(false)
     try {
       await api.patch(`/ejercicios/${ej.id}`, {
