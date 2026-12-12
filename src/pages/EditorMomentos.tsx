@@ -280,7 +280,7 @@ function EditorParte({ parte, total, onCambio, onMover }: { parte: ParteDocente;
         <div style={{ flex: '3 1 300px' }}><Campo etiqueta="Título"><input className="campo" value={titulo} onChange={(e) => { setTitulo(e.target.value); setOk(false) }} /></Campo></div>
         <div style={{ flex: '1 1 160px' }}><Campo etiqueta="Tiempo mínimo (minutos)" ayuda="Vacío = sin tiempo mínimo."><input className="campo" type="number" min={0} max={180} value={minutos} onChange={(e) => { setMinutos(e.target.value); setOk(false) }} /></Campo></div>
       </div>
-      <Campo etiqueta="Teoría" ayuda="## título · **negrilla** · - lista · párrafos separados por una línea en blanco.">
+      <Campo etiqueta="Teoría" ayuda="## título · **negrilla** · - lista · párrafos separados por una línea en blanco · ![descripción](/imagenes/momentos/archivo.jpg) para una imagen.">
         <textarea className="campo" rows={vista ? 4 : 10} value={contenido} onChange={(e) => { setContenido(e.target.value); setOk(false) }} />
       </Campo>
       <button type="button" className="btn btn-sec btn-peq" style={{ alignSelf: 'flex-start' }} onClick={() => setVista((v) => !v)}>{vista ? 'Ocultar vista previa' : 'Ver cómo la ve el estudiante'}</button>
