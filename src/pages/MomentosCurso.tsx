@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
-import type { Curso, MomentoDelCurso, MomentoDocente, SeguimientoEstudiante } from '../api/types'
-import { Cargando, ErrorCaja, Pagina, PestanasCurso, Volver, useDatos } from '../components/ui'
+import type { AvanceParte, Curso, MomentoDelCurso, MomentoDocente, Reiniciado, SeguimientoEstudiante } from '../api/types'
+import { Cargando, Confirmar, ErrorCaja, Pagina, PestanasCurso, Volver, useDatos } from '../components/ui'
 
 // Momentos del curso (docente): habilitar o bloquear cada momento y ver en qué parte va cada
 // estudiante. Los números (tiempos, aciertos) vienen de la API; aquí solo se muestran.
@@ -12,6 +12,19 @@ const ESTADO = {
   en_curso: { texto: 'En curso', fondo: '#FFF4E5', tinta: '#8A4B00' },
   completada: { texto: 'Completada', fondo: 'var(--ok-fondo)', tinta: 'var(--ok-texto)' },
 }
+
+// «Abierta hace 4 días»: en una parte sin terminar no se muestran minutos, porque el reloj
+// seguiría corriendo aunque el estudiante se haya ido.
+function hace(iso: string) {
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+  if (min < 60) return min <= 1 ? 'hace 1 min' : `hace ${min} min`
+  const h = Math.round(min / 60)
+  if (h < 24) return h === 1 ? 'hace 1 hora' : `hace ${h} horas`
+  const d = Math.round(h / 24)
+  return d === 1 ? 'hace 1 día' : `hace ${d} días`
+}
+
+type ParaReiniciar = { estudiante: { id: number; nombre: string }; parte: AvanceParte; primera: AvanceParte }
 
 function Interruptor({ on, onCambio, deshabilitado, etiqueta }: { on: boolean; onCambio: () => void; deshabilitado?: boolean; etiqueta: string }) {
   return (
@@ -31,6 +44,27 @@ export default function MomentosCurso() {
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [reinicio, setReinicio] = useState<ParaReiniciar | null>(null)
+  const [todoElMomento, setTodoElMomento] = useState(false)
+  const [motivo, setMotivo] = useState('')
+
+  function pedirReinicio(e: SeguimientoEstudiante, x: AvanceParte) {
+    const primera = e.partes.filter((p) => p.momento === x.momento).sort((a, b) => a.orden - b.orden)[0]
+    setTodoElMomento(false); setMotivo('')
+    setReinicio({ estudiante: { id: e.estudiante_id, nombre: e.nombre }, parte: x, primera })
+  }
+
+  async function reiniciar() {
+    if (!reinicio) return
+    const desde = todoElMomento ? reinicio.primera : reinicio.parte
+    setOcupado(true); setError(null)
+    try {
+      await api.post<Reiniciado>(`/estudiantes/${reinicio.estudiante.id}/momentos/reiniciar`, { parte_id: desde.parte_id, motivo: motivo.trim() || null })
+      setAviso(`Listo: ${reinicio.estudiante.nombre} vuelve a empezar el Momento ${desde.momento} desde la Parte ${desde.orden}.`)
+      setReinicio(null)
+      seguimiento.recargar()
+    } catch (e) { setError(e); setReinicio(null) } finally { setOcupado(false) }
+  }
 
   async function cambiar(m: MomentoDelCurso) {
     setOcupado(true); setError(null)
@@ -99,7 +133,7 @@ export default function MomentosCurso() {
 
       <section className="card" style={{ borderRadius: 22, padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <h2 style={{ margin: 0, fontWeight: 900, fontSize: 21 }}>Seguimiento por estudiante</h2>
-        <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--gris)' }}>Estado de cada parte, minutos y aciertos del primer intento. Toca un nombre para ver sus respuestas y la retroalimentación de la IA.</span>
+        <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--gris)' }}>Estado de cada parte, minutos y aciertos del primer intento. Toca un nombre para ver sus respuestas y la retroalimentación de la IA. Si a un estudiante se le fue la luz o el internet, usa «Reiniciar» para que vuelva a empezar esa parte.</span>
         {seguimiento.cargando && <Cargando texto="Cargando el seguimiento" />}
         {seguimiento.datos && !seguimiento.datos.length && <p className="sub">Aún no hay partes en los momentos o estudiantes en el curso.</p>}
         {!!seguimiento.datos?.length && (
@@ -122,9 +156,18 @@ export default function MomentosCurso() {
                           <span style={{ display: 'inline-block', padding: '3px 8px', borderRadius: 999, background: st.fondo, color: st.tinta, fontWeight: 900, fontSize: 12 }}>{st.texto}</span>
                           {x.estado !== 'sin_empezar' && (
                             <div style={{ fontWeight: 700, fontSize: 12, color: 'var(--gris)', marginTop: 4 }}>
-                              {x.minutos != null && <>{x.minutos} min · </>}{x.respondidos}/{x.ejercicios} resp.
+                              {x.estado === 'completada' && x.minutos != null && <>{x.minutos} min · </>}
+                              {x.estado === 'en_curso' && x.iniciada_en && <>Abierta {hace(x.iniciada_en)} · </>}
+                              {x.respondidos}/{x.ejercicios} resp.
                               {x.calificables > 0 && <> · {x.correctas}/{x.calificables} bien</>}
                             </div>
+                          )}
+                          {x.estado !== 'sin_empezar' && (
+                            <button type="button" disabled={ocupado} onClick={() => pedirReinicio(e, x)}
+                              aria-label={`Reiniciar a ${e.nombre} desde el Momento ${x.momento}, Parte ${x.orden}`}
+                              style={{ marginTop: 6, padding: '2px 0', border: 0, background: 'none', color: 'var(--cobalto)', fontWeight: 800, fontSize: 13, cursor: 'pointer', textDecoration: 'underline' }}>
+                              ↺ Reiniciar
+                            </button>
                           )}
                         </td>
                       )
@@ -136,6 +179,29 @@ export default function MomentosCurso() {
           </div>
         )}
       </section>
+      <Confirmar abierto={!!reinicio} si="REINICIAR" ocupado={ocupado} onNo={() => setReinicio(null)} onSi={reiniciar}
+        titulo={reinicio ? `¿Reiniciar a ${reinicio.estudiante.nombre}?` : ''}>
+        {reinicio && (() => {
+          const desde = todoElMomento ? reinicio.primera : reinicio.parte
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <span>Volverá a empezar el <b>Momento {desde.momento}</b> desde la <b>Parte {desde.orden}</b>{desde.orden > 1 || reinicio.parte.orden > 1 ? ', y también las partes que siguen' : ''}. Los intentos y el tiempo mínimo quedan en cero.</span>
+              {reinicio.parte.orden > 1 && (
+                <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <legend style={{ fontWeight: 800, marginBottom: 4 }}>¿Desde dónde?</legend>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="radio" name="desde" checked={!todoElMomento} onChange={() => setTodoElMomento(false)} /> Desde la Parte {reinicio.parte.orden}</label>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="radio" name="desde" checked={todoElMomento} onChange={() => setTodoElMomento(true)} /> Todo el Momento {reinicio.parte.momento} (desde la Parte 1)</label>
+                </fieldset>
+              )}
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <span style={{ fontWeight: 800 }}>Motivo (opcional)</span>
+                <input className="campo" maxLength={300} value={motivo} onChange={(ev) => setMotivo(ev.target.value)} placeholder="Ej.: se fue la luz, sin internet" />
+              </label>
+              <span style={{ fontSize: 14, color: 'var(--gris)' }}>Sus respuestas anteriores no se pierden: quedan guardadas en un registro.</span>
+            </div>
+          )
+        })()}
+      </Confirmar>
     </Pagina>
   )
 }

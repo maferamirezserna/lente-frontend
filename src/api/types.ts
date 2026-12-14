@@ -140,6 +140,7 @@ export interface AvanceParte {
   ejercicios: number; respondidos: number; correctas: number; calificables: number
 }
 export interface SeguimientoEstudiante { estudiante_id: number; nombre: string; partes: AvanceParte[] }
+export interface Reiniciado { partes_reiniciadas: number }
 export interface RespuestaDocente {
   id: number; ejercicio_id: number; momento: number; parte: number; parte_titulo: string; tipo: TipoEjercicio; enunciado: string
   intento: number; contenido: ContenidoRespuesta; es_correcta: boolean | null; puntaje: number | null; segundos: number | null
