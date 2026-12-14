@@ -162,11 +162,20 @@ export function rutasMomentos(estudiantes: () => EstudianteDemo[], cursoDe: (est
         return { parte_id: p.id, momento: x.numero, orden: p.orden, titulo: p.titulo,
           estado: g?.completada ? 'completada' : g ? 'en_curso' : 'sin_empezar',
           iniciada_en: g ? new Date(g.iniciada).toISOString() : null, completada_en: g?.completada ? new Date(g.completada).toISOString() : null,
-          minutos: g ? Math.round((((g.completada || Date.now()) - g.iniciada) / 60000) * 10) / 10 : null,
+          minutos: g?.completada ? Math.round(((g.completada - g.iniciada) / 60000) * 10) / 10 : null,
           ejercicios: p.ejercicios.filter((j) => j.tipo !== 'lectura').length, respondidos: new Set(propias.map((r) => r.ejercicio_id)).size,
           correctas: propias.filter((r) => r.intento === 1 && r.es_correcta).length, calificables: propias.filter((r) => r.intento === 1 && r.es_correcta !== null).length }
       })),
     }))],
+    ['POST', /^\/estudiantes\/(\d+)\/momentos\/reiniciar$/, (m, b) => {
+      const est = +m[1], x = momentoDe(b.parte_id), desde = x.partes.find((p) => p.id === b.parte_id)!.orden
+      const ids = x.partes.filter((p) => p.orden >= desde).map((p) => p.id)
+      let n = 0
+      for (const id of ids) if (progreso[`${est}-${id}`]) { delete progreso[`${est}-${id}`]; n += 1 }
+      const ejs = new Set(x.partes.filter((p) => ids.includes(p.id)).flatMap((p) => p.ejercicios.map((j) => j.id)))
+      for (let i = respuestas.length - 1; i >= 0; i--) if (respuestas[i].estudiante_id === est && ejs.has(respuestas[i].ejercicio_id)) respuestas.splice(i, 1)
+      return { partes_reiniciadas: n }
+    }],
     ['GET', /^\/cursos\/(\d+)\/momentos$/, (m) => [1, 2, 3].map((n) => {
       const x = listar().find((y) => y.numero === n)
       return { numero: n, titulo: x?.titulo ?? (n === 1 ? 'Teoría' : n === 2 ? 'Practicar la teoría' : 'Análisis de la noticia real'),
