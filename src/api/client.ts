@@ -1,5 +1,6 @@
 // Único módulo que habla con la API: agrega el token, maneja el 401 y traduce errores.
 import { demoRequest } from './demo'
+import { imagenDemo } from './demoMomentos'
 
 const BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
 export const DEMO = import.meta.env.VITE_DEMO === '1'
@@ -128,6 +129,15 @@ export const api = {
 }
 
 // Código único por respuesta: si la red falla se reintenta con el MISMO código (sin duplicados).
+// Imágenes que sube el docente: la teoría guarda «/imagenes/subidas/<nombre>.jpg» (no depende
+// de dónde esté la API) y aquí se convierte en la dirección real. Las de /imagenes/momentos
+// son archivos del propio frontend y no cambian.
+export function rutaImagen(ruta: string): string {
+  const subida = ruta.match(/^\/imagenes\/subidas\/([0-9a-f]{32}\.jpg)$/)
+  if (!subida) return ruta
+  return DEMO ? imagenDemo(subida[1]) : `${BASE}/imagenes/${subida[1]}`
+}
+
 export function nuevoCodigo(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {

@@ -25,6 +25,8 @@ let momentos: MomentoDocente[] = []
 const habilitados: Record<string, boolean> = {}          // `${curso}-${numero}`
 const progreso: Record<string, { iniciada: number; completada: number | null }> = {}   // `${estudiante}-${parte}`
 const respuestas: Respuesta[] = []
+const imagenes: Record<string, string> = {}              // nombre → imagen (data URL), solo en el demo
+export const imagenDemo = (nombre: string) => imagenes[nombre] ?? ''
 
 function cargarBase(): number[] {
   const cargados: number[] = []
@@ -132,6 +134,11 @@ export function rutasMomentos(estudiantes: () => EstudianteDemo[], cursoDe: (est
   return [
     // ------------------------------------------------ docente: contenido
     ['GET', /^\/momentos$/, () => listar()],
+    ['POST', /^\/momentos\/imagenes$/, (_m, b) => {
+      const nombre = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, '0')).join('') + '.jpg'
+      imagenes[nombre] = b.datos_base64
+      return { ruta: `/imagenes/subidas/${nombre}`, ancho: 0, alto: 0, bytes: b.datos_base64.length }
+    }],
     ['POST', /^\/momentos\/cargar-base$/, () => { const c = cargarBase(); return { cargados: c, omitidos: [1, 2].filter((n) => !c.includes(n)) } }],
     ['POST', /^\/momentos$/, (_m, b) => { momentos.push({ id: sig++, numero: b.numero, titulo: b.titulo, descripcion: b.descripcion ?? null, partes: [], claves_pendientes: 0 }); return listar().find((x) => x.numero === b.numero) }],
     ['PATCH', /^\/momentos\/respuestas\/(\d+)$/, (m, b) => { const r = respuestas.find((x) => x.id === +m[1])!; Object.assign(r, { es_correcta: b.es_correcta, puntaje: b.puntaje ?? (b.es_correcta ? 1 : 0), corregida_por_docente: true }); return undefined }],

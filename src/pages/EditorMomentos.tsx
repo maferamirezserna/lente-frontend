@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { api } from '../api/client'
 import type { ClaveEjercicio, DatosEjercicio, EjercicioDocente, MomentoDocente, ParteDocente, TipoEjercicio } from '../api/types'
 import { Cargando, ErrorCaja, Pagina, Volver, useDatos } from '../components/ui'
 import { TextoRico } from '../components/TextoRico'
+import { SubirImagen } from '../components/SubirImagen'
 
 // Editor de los momentos 1 y 2 (contenido del docente, como su biblioteca): partes con su teoría
 // y tiempo mínimo, y ejercicios con sus opciones, la clave de respuesta y la retroalimentación.
@@ -254,12 +255,21 @@ function EditorParte({ parte, total, onCambio, onMover }: { parte: ParteDocente;
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [ok, setOk] = useState(false)
+  const [conImagen, setConImagen] = useState(false)
+  const cursor = useRef<number | null>(null)          // dónde estaba escribiendo; null = nunca hizo clic
 
   async function hacer(fn: () => Promise<unknown>) {
     setOcupado(true); setError(null)
     try { await fn(); onCambio() } catch (e) { setError(e) } finally { setOcupado(false) }
   }
-  const guardar = () => hacer(async () => { await api.patch(`/partes/${parte.id}`, { titulo, contenido, minutos_minimos: minutos === '' ? null : Number(minutos) }); setOk(true) })
+  // La imagen va en su propio párrafo, donde estaba el cursor (o al final si no ha hecho clic en la teoría).
+  function ponerImagen(linea: string) {
+    const pos = Math.min(cursor.current ?? contenido.length, contenido.length)
+    const antes = contenido.slice(0, pos).replace(/\s+$/, ''), despues = contenido.slice(pos).replace(/^\s+/, '')
+    setContenido([antes, linea, despues].filter(Boolean).join('\n\n'))
+    setOk(false); setVista(true); setConImagen(true)
+  }
+  const guardar = () => hacer(async () => { await api.patch(`/partes/${parte.id}`, { titulo, contenido, minutos_minimos: minutos === '' ? null : Number(minutos) }); setOk(true); setConImagen(false) })
   const vacio = (t: TipoEjercicio): DatosEjercicio => (
     t === 'seleccion_unica' || t === 'seleccion_multiple' ? { opciones: ['Opción 1', 'Opción 2'] }
       : t === 'ordenar' ? { items: ['Idea 1', 'Idea 2'] }
@@ -280,10 +290,14 @@ function EditorParte({ parte, total, onCambio, onMover }: { parte: ParteDocente;
         <div style={{ flex: '3 1 300px' }}><Campo etiqueta="Título"><input className="campo" value={titulo} onChange={(e) => { setTitulo(e.target.value); setOk(false) }} /></Campo></div>
         <div style={{ flex: '1 1 160px' }}><Campo etiqueta="Tiempo mínimo (minutos)" ayuda="Vacío = sin tiempo mínimo."><input className="campo" type="number" min={0} max={180} value={minutos} onChange={(e) => { setMinutos(e.target.value); setOk(false) }} /></Campo></div>
       </div>
-      <Campo etiqueta="Teoría" ayuda="## título · **negrilla** · - lista · párrafos separados por una línea en blanco · ![descripción](/imagenes/momentos/archivo.jpg) para una imagen.">
-        <textarea className="campo" rows={vista ? 4 : 10} value={contenido} onChange={(e) => { setContenido(e.target.value); setOk(false) }} />
+      <Campo etiqueta="Teoría" ayuda="## título · **negrilla** · - lista · párrafos separados por una línea en blanco. Las imágenes son opcionales: usa «Agregar imagen».">
+        <textarea onSelect={(e) => { cursor.current = e.currentTarget.selectionStart }} className="campo" rows={vista ? 4 : 10} value={contenido} onChange={(e) => { setContenido(e.target.value); setOk(false) }} />
       </Campo>
-      <button type="button" className="btn btn-sec btn-peq" style={{ alignSelf: 'flex-start' }} onClick={() => setVista((v) => !v)}>{vista ? 'Ocultar vista previa' : 'Ver cómo la ve el estudiante'}</button>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <SubirImagen deshabilitado={ocupado} onLista={ponerImagen} />
+        <button type="button" className="btn btn-sec btn-peq" onClick={() => setVista((v) => !v)}>{vista ? 'Ocultar vista previa' : 'Ver cómo la ve el estudiante'}</button>
+      </div>
+      {conImagen && <div role="status" className="aviso aviso-info">Imagen agregada. Oprime <b>GUARDAR PARTE</b> para que la vean los estudiantes.</div>}
       {vista && <div style={{ padding: 14, borderRadius: 14, background: '#F8FAFC', border: '2px solid #EEF0F3' }}><TextoRico texto={contenido} /></div>}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
         <button type="button" className="btn" disabled={ocupado} onClick={guardar}>GUARDAR PARTE</button>
