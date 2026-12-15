@@ -1,9 +1,11 @@
 import { Fragment, type ReactNode } from 'react'
+import { rutaImagen } from '../api/client'
 
 // Texto con formato sencillo, sin librerías y sin HTML (no se inyecta nada):
 //   ## Título · párrafos separados por una línea en blanco · - listas · **negrilla**
 //   ![descripción](/imagenes/momentos/archivo.jpg) · imagen en su propio párrafo; solo imágenes
-//   de la carpeta del propio Lente (public/imagenes/momentos), nunca de otros sitios.
+//   de la carpeta del propio Lente (public/imagenes/momentos) o subidas por el docente
+//   (/imagenes/subidas/…), nunca de otros sitios.
 // Lo usan la teoría de los momentos y los enunciados de los ejercicios.
 
 function enLinea(texto: string): ReactNode[] {
@@ -11,7 +13,7 @@ function enLinea(texto: string): ReactNode[] {
     t.startsWith('**') && t.endsWith('**') ? <strong key={i}>{t.slice(2, -2)}</strong> : <Fragment key={i}>{t}</Fragment>)
 }
 
-const IMAGEN = /^!\[([^\]]*)\]\((\/imagenes\/momentos\/[\w.-]+\.(?:jpe?g|png|webp))\)$/i
+const IMAGEN = /^!\[([^\]]*)\]\((\/imagenes\/(?:momentos\/[\w.-]+\.(?:jpe?g|png|webp)|subidas\/[0-9a-f]{32}\.jpg))\)$/i
 
 export function TextoRico({ texto, tam = 17 }: { texto: string; tam?: number }) {
   const bloques = texto.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean)
@@ -29,7 +31,7 @@ export function TextoRico({ texto, tam = 17 }: { texto: string; tam?: number }) 
     if (img) {
       salida.push(
         <figure key={salida.length} style={{ margin: 0 }}>
-          <img src={img[2]} alt={img[1]} loading="lazy" draggable={false} style={{ display: 'block', width: '100%', height: 'auto', borderRadius: 14, border: '2px solid #EEF0F3' }} />
+          <img src={rutaImagen(img[2])} alt={img[1]} loading="lazy" draggable={false} style={{ display: 'block', width: '100%', height: 'auto', borderRadius: 14, border: '2px solid #EEF0F3' }} />
         </figure>,
       )
       continue
