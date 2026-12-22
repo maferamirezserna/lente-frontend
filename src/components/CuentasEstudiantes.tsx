@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { api, guardarArchivo } from '../api/client'
+import { crearXlsx } from '../api/xlsx'
 import type { CuentaEstudiante, ResultadoCarga } from '../api/types'
 import { ErrorCaja } from './ui'
 
@@ -20,6 +21,16 @@ export function csvCredenciales(cuentas: CuentaEstudiante[]) {
   const filas = [['nombre', 'usuario', 'clave', 'direccion'], ...cuentas.map((c) => [c.nombre, c.usuario, c.clave_temporal, DIRECCION])]
   // BOM + punto y coma: Excel en español lo abre con tildes y en columnas
   return '﻿' + filas.map((f) => f.map(celdaCsv).join(';')).join('\r\n') + '\r\n'
+}
+
+// Mismas columnas que el CSV, con los títulos de la ventana. Va como Excel real (.xlsx):
+// el CSV hay que importarlo con el separador correcto, el .xlsx se abre con doble clic.
+export function filasCredenciales(cuentas: CuentaEstudiante[]) {
+  return [['Estudiante', 'Usuario', 'Clave', 'Dirección'], ...cuentas.map((c) => [c.nombre, c.usuario, c.clave_temporal, DIRECCION])]
+}
+
+export function xlsxCredenciales(cuentas: CuentaEstudiante[]) {
+  return crearXlsx(filasCredenciales(cuentas), 'Credenciales', [38, 22, 22, 26])
 }
 
 function Tarjetas({ cuentas }: { cuentas: CuentaEstudiante[] }) {
@@ -66,6 +77,11 @@ export function VentanaCredenciales({ cuentas, titulo, onCerrar }: { cuentas: Cu
     guardarArchivo(new Blob([csvCredenciales(cuentas || [])], { type: 'text/csv;charset=utf-8' }), 'LENTE_credenciales_estudiantes.csv')
   }
 
+  function descargarXlsx() {
+    setGuardadas(true)
+    guardarArchivo(xlsxCredenciales(cuentas || []), 'LENTE_credenciales_estudiantes.xlsx')
+  }
+
   return (
     <dialog ref={ref} className="dialogo dialogo-ancho" aria-labelledby="credenciales-titulo" onCancel={(e) => { e.preventDefault(); cerrar() }}>
       {abierto && cuentas && (
@@ -96,6 +112,7 @@ export function VentanaCredenciales({ cuentas, titulo, onCerrar }: { cuentas: Cu
           {seguro && !guardadas && <div role="alert" className="aviso aviso-error">Aún no imprimiste ni descargaste las claves. Si cierras, tendrás que restablecerlas. Pulsa «Cerrar» otra vez para cerrar de todos modos.</div>}
           <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-sec" onClick={cerrar}>Cerrar</button>
+            <button type="button" className="btn btn-sec" onClick={descargarXlsx}>DESCARGAR EXCEL</button>
             <button type="button" className="btn btn-sec" onClick={descargarCsv}>DESCARGAR CSV</button>
             <button type="button" className="btn" autoFocus onClick={imprimir}>IMPRIMIR TARJETAS</button>
           </div>
