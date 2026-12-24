@@ -246,7 +246,7 @@ export default function Admin() {
                     <td data-etiqueta="Curso" style={{ ...celda, fontWeight: 800 }}>{e.curso}</td>
                     <td data-etiqueta="Grado" style={{ ...celda, fontWeight: 700 }}>{e.grado_texto}</td>
                     <td data-etiqueta="Profesor" style={{ ...celda, fontWeight: 700 }}>{e.profesor}</td>
-                    <td data-etiqueta="Estado" style={celda}><EstadoCuenta activo={e.estado === 'activo'} si="Activo" no="Inactivo" /></td>
+                    <td data-etiqueta="Estado" style={celda}><EstadoCuenta activo={e.estado !== 'Inactivo'} si="Activo" no="Inactivo" /></td>
                   </tr>
                 ))}
               </tbody>
