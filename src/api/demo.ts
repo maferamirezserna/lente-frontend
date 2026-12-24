@@ -23,7 +23,7 @@ const cursos: Curso[] = [
 ]
 const est = (id: number, nombre: string, curso_id: number, grado: number, p: [number | null, number | null, number | null], puntos: number, racha: number): Estudiante => ({
   id, nombre, curso_id, curso: cursos.find((c) => c.id === curso_id)!.nombre, grado, grado_texto: `${grado}.°`,
-  nivel_escolar: grado <= 5 ? 'primaria' : grado <= 9 ? 'secundaria' : 'media', estado: 'activo', puntos, nivel: Math.floor(puntos / 100) + 1,
+  nivel_escolar: grado <= 5 ? 'primaria' : grado <= 9 ? 'secundaria' : 'media', estado: 'Activo', puntos, nivel: Math.floor(puntos / 100) + 1,
   racha, mejor_racha: racha + 2, porcentaje_macro: p[0], porcentaje_super: p[1], porcentaje_micro: p[2],
 })
 const estudiantes: Estudiante[] = [
@@ -296,7 +296,7 @@ const rutas: Ruta[] = [
   ['GET', /^\/auth\/yo$/, () => usuarioDemo()],
   ['GET', /^\/admin\/resumen$/, () => ({
     total_profesores: profesores.length, profesores_activos: profesores.filter((p) => p.activo).length,
-    total_estudiantes: estudiantes.length, estudiantes_activos: estudiantes.filter((e) => e.estado === 'activo').length,
+    total_estudiantes: estudiantes.length, estudiantes_activos: estudiantes.filter((e) => e.estado !== 'Inactivo').length,
   })],
   ['GET', /^\/admin\/profesores$/, () => profesores],
   ['POST', /^\/admin\/profesores$/, (_m, b) => {
